@@ -12,7 +12,7 @@ export default function SiteHeader() {
     <header className="sticky top-0 z-50 border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4">
         <Link href="/trang-chu" className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-700 text-lg font-bold text-white">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-lg font-bold text-white">
             QR
           </div>
 
@@ -31,7 +31,7 @@ export default function SiteHeader() {
             <Link
               key={link.href}
               href={link.href}
-              className="transition hover:text-teal-700"
+              className="transition hover:text-primary"
             >
               {link.label}
             </Link>

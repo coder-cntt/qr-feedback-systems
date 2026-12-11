@@ -20,7 +20,7 @@ export default function LookupPage() {
           <input
             type="text"
             placeholder="Nhập mã tra cứu của bạn"
-            className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-teal-600"
+            className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-primary"
           />
         </div>
 

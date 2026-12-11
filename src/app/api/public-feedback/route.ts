@@ -1,0 +1,78 @@
+
+import { NextResponse } from "next/server";
+import { callAppsScript } from "@/lib/app-script";
+import { unstable_rethrow } from "next/navigation";
+
+type PublicFeedbackResponse = {
+  success: boolean;
+  message?: string;
+  stats?: {
+    resolvedPublicCount: number;
+    mailboxCount: number;
+  };
+  pagination?: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+  items?: Array<{
+    mailboxName: string;
+    location: string;
+    content: string;
+    responseContent: string;
+    resolvedAt: string | null;
+  }>;
+};
+
+export async function GET(request: Request) {
+  try {
+    const searchParams = new URL(request.url).searchParams;
+
+    const page = Math.max(
+      1,
+      Number(searchParams.get("page")) || 1
+    );
+
+    const pageSize = Math.min(
+      50,
+      Math.max(1, Number(searchParams.get("pageSize")) || 9)
+    );
+
+    const mailboxId = (searchParams.get("mailboxId") || "").trim();
+    const keyword = (searchParams.get("keyword") || "").trim();
+
+    const result = await callAppsScript<PublicFeedbackResponse>(
+      "listPublicResolvedFeedbacks",
+      {
+        page,
+        pageSize,
+        mailboxId,
+        keyword,
+      }
+    );
+
+    if (!result.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: result.message || "Unable to load public feedback.",
+        },
+        { status: 502 }
+      );
+    }
+
+    return NextResponse.json(result);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("Get public feedback failed:", error);
+
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Unable to load public feedback.",
+      },
+      { status: 502 }
+    );
+  }
+}

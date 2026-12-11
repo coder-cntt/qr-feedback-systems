@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2560 640" width="2560" height="640" role="img" aria-labelledby="title">
+<title id="title">Phong cảnh cách điệu với núi, sông và đồng bằng Việt Nam</title>
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2=".96" y2=".88">
+    <stop offset="0" stop-color="#143754"/><stop offset=".42" stop-color="#42768b"/>
+    <stop offset=".73" stop-color="#9bafb3"/><stop offset="1" stop-color="#ecd3a1"/>
+  </linearGradient>
+  <radialGradient id="sunlight" cx=".81" cy=".27" r=".49">
+    <stop offset="0" stop-color="#ffe3ad" stop-opacity=".85"/>
+    <stop offset=".36" stop-color="#ffd5a0" stop-opacity=".32"/>
+    <stop offset="1" stop-color="#fff0c5" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="ridge" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#466e70"/><stop offset="1" stop-color="#265456"/>
+  </linearGradient>
+  <linearGradient id="hills" x1="0" y1="0" x2="0" y2="1">
+    <stop stop-color="#426f68"/><stop offset="1" stop-color="#173f45"/>
+  </linearGradient>
+  <linearGradient id="fields" x1="0" y1="0" x2=".85" y2="1">
+    <stop stop-color="#537b64"/><stop offset=".58" stop-color="#285b54"/>
+    <stop offset="1" stop-color="#17454a"/>
+  </linearGradient>
+  <linearGradient id="river" x1="0" y1="0" x2=".85" y2="1">
+    <stop stop-color="#a9c7b8"/><stop offset=".48" stop-color="#8eada3"/>
+    <stop offset="1" stop-color="#779e98"/>
+  </linearGradient>
+  <filter id="soft"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<path fill="url(#sky)" d="M0 0h2560v640H0z"/>
+<path fill="url(#sunlight)" d="M0 0h2560v640H0z"/>
+<circle cx="2045" cy="182" r="78" fill="#fff1c8" opacity=".68"/>
+<ellipse cx="2018" cy="182" rx="285" ry="96" fill="#fbe5ba" opacity=".13" filter="url(#soft)"/>
+<path d="M1170 129c93-24 165-18 224-8 65 10 110 1 176-16 100-25 177-15 236 5" fill="none" stroke="#f6f3de" stroke-opacity=".13" stroke-width="22" stroke-linecap="round"/>
+<path d="M1840 99c88-27 163-17 234-2 63 14 146 13 211-7" fill="none" stroke="#fff5e3" stroke-opacity=".22" stroke-width="21" stroke-linecap="round"/>
+<path d="M0 366l120-39 80 18 141-72 146 56 162-76 156 53 188-90 188 88 113-42 144 57 138-89 136 65 107-34 129 73 117-31 177 90 121 27v217H0z" fill="#668e90" opacity=".37"/>
+<path d="M0 417l167-74 106 29 120-75 170 78 180-61 142 53 175-88 155 58 172-53 141 84 141-54 172 87 175-60 147 74 147-53 200 57v221H0z" fill="url(#ridge)" opacity=".78"/>
+<path d="M0 489l173-74 164 53 189-66 167 72 123-38 158 48 194-95 179 73 141-37 209 61 201-77 174 67 188-24v188H0z" fill="url(#hills)"/>
+<path d="M0 534c149-54 250-29 364 10 133 46 231 4 392-21 173-26 238 8 379 43 126 30 248 15 380-25 127-38 230-26 363 12 173 49 358-1 493-24 79-14 122-17 189-12v123H0z" fill="url(#fields)"/>
+<path d="M1430 560c170 7 246-16 335-24 84-7 118 18 177 36 85 26 152 13 216-10 93-35 146-43 264-26 53 8 98 20 138 22v82H1430z" fill="#86aa8e" opacity=".38"/>
+<path d="M1668 638c92-83 167-91 266-82 95 11 130 55 256 51 149-5 226-80 370-52v85z" fill="url(#river)" opacity=".86"/>
+<path d="M1790 640c67-49 114-57 190-47 103 13 161 45 277 20 130-27 205-68 303-36" fill="none" stroke="#dce8d0" stroke-width="7" opacity=".35"/>
+<path d="M0 580c169-35 298-15 412 26 109 36 234 22 340-11 155-48 261-35 400 8 91 29 186 35 276 15" fill="none" stroke="#c6b98f" stroke-width="4" opacity=".28"/>
+<g opacity=".64" fill="#244a4b">
+  <path d="M2249 460l26-86 25 86z"/><path d="M2271 476V389" stroke="#244a4b" stroke-width="8"/>
+  <path d="M2312 467l28-100 30 100z"/><path d="M2339 483V382" stroke="#244a4b" stroke-width="9"/>
+  <path d="M2415 474l21-72 23 72z"/><path d="M2436 496v-75" stroke="#244a4b" stroke-width="7"/>
+</g>
+<path d="M0 0h2560v640H0z" fill="#052745" opacity=".075"/>
+</svg>

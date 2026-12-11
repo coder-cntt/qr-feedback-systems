@@ -26,7 +26,7 @@ export default function AdminDashboardPage() {
             <p className="text-sm text-slate-500">
               {item.label}
             </p>
-            <p className="mt-3 text-3xl font-bold text-teal-800">
+            <p className="mt-3 text-3xl font-bold text-primary-dark">
               {item.value}
             </p>
           </div>

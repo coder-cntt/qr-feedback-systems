@@ -5,7 +5,7 @@ export default function NotFound() {
   return (
     <div className="flex min-h-[65vh] items-center justify-center px-5 py-16">
       <div className="max-w-xl text-center">
-        <p className="text-8xl font-extrabold tracking-tight text-teal-700">
+        <p className="text-8xl font-extrabold tracking-tight text-primary">
           404
         </p>
 
@@ -20,7 +20,7 @@ export default function NotFound() {
 
         <Link
           href="/trang-chu"
-          className="mt-8 inline-flex rounded-lg bg-teal-700 px-6 py-3 font-semibold text-white transition hover:bg-teal-800"
+          className="mt-8 inline-flex rounded-lg bg-primary px-6 py-3 font-semibold text-white transition hover:bg-primary-dark"
         >
           Quay về trang chủ
         </Link>

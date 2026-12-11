@@ -1,11 +1,12 @@
-
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #172033;
-  --primary: #0f766e;
-  --primary-dark: #115e59;
+  --background: #f4f6ee;      /* nền xanh xám rất nhạt */
+  --foreground: #1f2a17;      /* chữ xanh đen đậm */
+  --primary: #4b5320;         /* xanh olive quân đội */
+  --primary-dark: #2f3a14;    /* olive đậm (hover, active) */
+  --primary-light: #e3e9cf;   /* olive nhạt (nền thẻ, badge) */
+  --accent: #c9a227;          /* vàng đồng, điểm nhấn kiểu quân hiệu */
 }
 
 * {
@@ -35,6 +36,13 @@ a {
 }
 
 ::selection {
-  background: #99f6e4;
-  color: #134e4a;
+  background: #cdd9a3;
+  color: #2f3a14;
+}
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-primary-dark: var(--primary-dark);
+  --color-primary-light: var(--primary-light);
+  --color-accent: var(--accent);
 }

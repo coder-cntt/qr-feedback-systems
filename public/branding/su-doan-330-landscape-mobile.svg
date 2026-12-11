@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 600" width="1080" height="600" role="img" aria-labelledby="title">
+<title id="title">Phong cảnh núi và đồng bằng cách điệu</title>
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="1" y2=".9"><stop stop-color="#18435b"/><stop offset=".65" stop-color="#6b9299"/><stop offset="1" stop-color="#cfbd96"/></linearGradient>
+<linearGradient id="hill" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#426f6d"/><stop offset="1" stop-color="#153e4a"/></linearGradient>
+<radialGradient id="glow"><stop stop-color="#fce9c1" stop-opacity=".54"/><stop offset="1" stop-color="#fce9c1" stop-opacity="0"/></radialGradient>
+</defs>
+<path fill="url(#sky)" d="M0 0h1080v600H0z"/>
+<ellipse cx="867" cy="146" rx="320" ry="280" fill="url(#glow)"/><circle cx="857" cy="147" r="62" fill="#ffebbb" opacity=".68"/>
+<path d="M0 350l121-53 125 56 143-86 141 75 129-63 158 79 123-67 140 79v230H0z" fill="#93aba3" opacity=".47"/>
+<path d="M0 429l141-88 132 64 160-82 164 67 132-58 136 82 125-40 90 47v179H0z" fill="url(#hill)" opacity=".82"/>
+<path d="M0 484c177-56 218 51 384 24 138-23 167-58 305-29 133 28 208 1 391-41v162H0z" fill="#1e5755"/>
+<path d="M0 560c182-70 284-27 392 6 96 30 215 18 318-15 134-43 252-54 370-17v66H0z" fill="#477866"/>
+<path d="M630 600c78-65 176-68 263-41 77 25 119 19 187-3v44z" fill="#90b3a5" opacity=".82"/>
+<path d="M0 0h1080v600H0z" fill="#082c46" opacity=".12"/>
+</svg>

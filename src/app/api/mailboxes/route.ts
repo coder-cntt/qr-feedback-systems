@@ -1,6 +1,7 @@
 
 import { NextResponse } from "next/server";
 import { callAppsScript } from "@/lib/app-script";
+import { unstable_rethrow } from "next/navigation";
 
 type Mailbox = {
   mailboxId: string;
@@ -20,6 +21,7 @@ export async function GET() {
       mailboxes,
     });
   } catch (error) {
+     unstable_rethrow(error);
     console.error("Get mailboxes failed:", error);
 
     return NextResponse.json(

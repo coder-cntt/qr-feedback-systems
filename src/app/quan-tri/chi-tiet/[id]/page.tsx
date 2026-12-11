@@ -4,7 +4,7 @@ type FeedbackDetailPageProps = {
     id: string;
   }>;
 };
-
+export const instant = false;
 export default async function FeedbackDetailPage({
   params,
 }: FeedbackDetailPageProps) {
@@ -20,7 +20,7 @@ export default async function FeedbackDetailPage({
         <p className="text-sm text-slate-500">
           Mã ý kiến
         </p>
-        <p className="mt-1 font-semibold text-teal-800">
+        <p className="mt-1 font-semibold text-primary-dark">
           {id}
         </p>
       </div>

@@ -18,7 +18,7 @@ export default async function FeedbackPage({
   return (
     <div className="mx-auto max-w-3xl px-5 py-16">
       <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <p className="text-sm font-semibold uppercase tracking-wider text-teal-700">
+        <p className="text-sm font-semibold uppercase tracking-wider text-primary">
           Gửi ý kiến đóng góp
         </p>
 
@@ -36,7 +36,7 @@ export default async function FeedbackPage({
             Mã hòm thư:
           </span>
 
-          <p className="mt-1 font-bold text-teal-800">
+          <p className="mt-1 font-bold text-primary-dark">
             {mailboxId}
           </p>
         </div>

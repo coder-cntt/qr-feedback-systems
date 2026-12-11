@@ -86,18 +86,18 @@ export default function FeedbackForm({
 
   if (result?.success && result.trackingCode) {
     return (
-      <div className="mt-8 rounded-xl border border-teal-200 bg-teal-50 p-6">
-        <h2 className="text-xl font-bold text-teal-900">
+      <div className="mt-8 rounded-xl border border-primary-light bg-primary-light p-6">
+        <h2 className="text-xl font-bold text-primary-dark">
           Gửi góp ý thành công!
         </h2>
 
-        <p className="mt-2 text-sm text-teal-800">
+        <p className="mt-2 text-sm text-primary-dark">
           Hệ thống đã tiếp nhận ý kiến của bạn.
           Hãy lưu lại mã tra cứu bên dưới để kiểm tra
           trạng thái và phản hồi sau này.
         </p>
 
-        <div className="mt-5 rounded-lg border border-teal-200 bg-white p-4">
+        <div className="mt-5 rounded-lg border border-primary-light bg-white p-4">
           <p className="text-sm text-slate-500">
             Mã tra cứu của bạn
           </p>
@@ -109,7 +109,7 @@ export default function FeedbackForm({
           <button
             type="button"
             onClick={copyTrackingCode}
-            className="mt-4 rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+            className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark"
           >
             Sao chép mã tra cứu
           </button>
@@ -141,7 +141,7 @@ export default function FeedbackForm({
           value={content}
           onChange={(event) => setContent(event.target.value)}
           placeholder="Nhập nội dung góp ý của bạn..."
-          className="w-full resize-y rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-teal-600"
+          className="w-full resize-y rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-primary"
         />
 
         <p className="mt-1 text-right text-xs text-slate-500">
@@ -163,7 +163,7 @@ export default function FeedbackForm({
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-lg bg-teal-700 px-6 py-3 font-semibold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:opacity-60"
+        className="w-full rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
       >
         {loading ? "Đang gửi góp ý..." : "Gửi góp ý"}
       </button>

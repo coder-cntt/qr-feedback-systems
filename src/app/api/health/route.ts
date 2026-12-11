@@ -1,6 +1,7 @@
 
 import { NextResponse } from "next/server";
 import { callAppsScript } from "@/lib/app-script";
+import { unstable_rethrow } from "next/navigation";
 
 type HealthResponse = {
   success: boolean;
@@ -8,7 +9,8 @@ type HealthResponse = {
   version?: string;
 };
 
-export async function GET() {
+export async function GET(request: Request) {
+   request.headers.get("host");
   try {
     const result = await callAppsScript<HealthResponse>("ping");
 
@@ -28,6 +30,7 @@ export async function GET() {
       appsScriptVersion: result.version,
     });
   } catch (error) {
+     unstable_rethrow(error);
     console.error("Health check failed:", error);
 
     return NextResponse.json(

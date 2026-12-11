@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import PublicFeedbackSection from "@/components/public-feedback-section";
 
 const features = [
   {
@@ -64,9 +65,9 @@ export default function HomePage() {
 
   return (
     <div>
-      <section className="bg-gradient-to-br from-teal-800 to-teal-600 text-white">
+      <section className="bg-gradient-to-br from-primary-dark to-primary text-white">
         <div className="mx-auto max-w-7xl px-5 py-24">
-          <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-teal-100">
+          <p className="mb-4 text-sm font-semibold uppercase tracking-widest text-primary-light">
             QR Feedback System
           </p>
 
@@ -76,7 +77,7 @@ export default function HomePage() {
             cùng nhau cải thiện mỗi ngày.
           </h1>
 
-          <p className="mt-6 max-w-2xl leading-7 text-teal-50">
+          <p className="mt-6 max-w-2xl leading-7 text-primary-light">
             Hệ thống tiếp nhận ý kiến đóng góp thông qua mã QR.
             Bạn có thể gửi ý kiến ẩn danh và theo dõi kết quả xử lý
             bằng mã tra cứu riêng.
@@ -85,7 +86,7 @@ export default function HomePage() {
           <div className="mt-9 flex flex-wrap gap-4">
             <Link
               href="/tra-cuu"
-              className="rounded-lg bg-white px-6 py-3 font-semibold text-teal-800 transition hover:bg-teal-50"
+              className="rounded-lg bg-white px-6 py-3 font-semibold text-primary-dark transition hover:bg-primary-light"
             >
               Tra cứu ý kiến
             </Link>
@@ -99,95 +100,10 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-
-      {/* DANH SÁCH HỘP THƯ GÓP Ý */}
-      <section className="mx-auto max-w-7xl px-5 py-20">
-        <div className="max-w-2xl">
-          <p className="text-sm font-semibold uppercase tracking-widest text-teal-700">
-            Gửi góp ý
-          </p>
-
-          <h2 className="mt-2 text-3xl font-bold text-slate-900">
-            Chọn hộp thư góp ý
-          </h2>
-
-          <p className="mt-3 text-slate-600">
-            Chọn địa điểm tương ứng để gửi ý kiến đóng góp của bạn.
-          </p>
-        </div>
-
-        {loading && (
-          <div className="mt-8 rounded-xl border border-slate-200 p-8 text-center text-slate-500">
-            Đang tải danh sách hộp thư...
-          </div>
-        )}
-
-        {!loading && error && (
-          <div className="mt-8 rounded-xl border border-red-200 bg-red-50 p-6 text-red-700">
-            {error}
-            <button
-              onClick={() => window.location.reload()}
-              className="ml-2 font-semibold underline"
-            >
-              Thử lại
-            </button>
-          </div>
-        )}
-
-        {!loading && !error && mailboxes.length === 0 && (
-          <div className="mt-8 rounded-xl border border-slate-200 p-8 text-center text-slate-500">
-            Hiện chưa có hộp thư góp ý nào đang hoạt động.
-          </div>
-        )}
-
-        {!loading && !error && mailboxes.length > 0 && (
-          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {mailboxes.map((mailbox) => (
-              <article
-                key={mailbox.mailboxId}
-                className="flex flex-col rounded-2xl border border-slate-200 bg-white p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
-              >
-                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    width="25"
-                    height="25"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M21 15a4 4 0 0 1-4 4H7l-4 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4z" />
-                  </svg>
-                </div>
-
-                <h3 className="mt-5 text-xl font-bold text-slate-900">
-                  {mailbox.name}
-                </h3>
-
-                <p className="mt-3 flex-1 leading-7 text-slate-600">
-                  {mailbox.description}
-                </p>
-
-                <p className="mt-4 text-sm text-slate-500">
-                  Địa điểm: {mailbox.location || "Chưa cập nhật"}
-                </p>
-
-                <Link
-                  href={`/gop-y/${encodeURIComponent(mailbox.mailboxId)}`}
-                  className="mt-6 inline-flex items-center justify-center rounded-lg bg-teal-700 px-5 py-3 font-semibold text-white transition hover:bg-teal-800"
-                >
-                  Gửi góp ý
-                  <span className="ml-2">→</span>
-                </Link>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-
+      
+      {/* Danh sách góp ý công khai */}
+      <PublicFeedbackSection mailboxes={mailboxes} />
+      
       {/* CÁCH THỨC HOẠT ĐỘNG */}
       <section className="mx-auto max-w-7xl px-5 py-20">
         <div className="max-w-2xl">
@@ -205,7 +121,7 @@ export default function HomePage() {
               key={feature.number}
               className="rounded-2xl border border-slate-200 bg-white p-7 shadow-sm"
             >
-              <p className="text-sm font-bold text-teal-700">
+              <p className="text-sm font-bold text-primary">
                 {feature.number}
               </p>
 
@@ -235,7 +151,7 @@ export default function HomePage() {
 
           <Link
             href="/tra-cuu"
-            className="rounded-lg bg-teal-700 px-6 py-3 font-semibold text-white hover:bg-teal-800"
+            className="rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:bg-primary-dark"
           >
             Tra cứu mã
           </Link>

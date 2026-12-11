@@ -20,7 +20,7 @@ export default function LoginPage() {
               type="text"
               autoComplete="username"
               placeholder="Nhập tên đăng nhập"
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-teal-600"
+              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-primary"
             />
           </div>
 
@@ -32,7 +32,7 @@ export default function LoginPage() {
               type="password"
               autoComplete="current-password"
               placeholder="Nhập mật khẩu"
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-teal-600"
+              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-primary"
             />
           </div>
 
