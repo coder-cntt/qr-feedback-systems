@@ -6,10 +6,21 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import LogoutButton from "@/components/logout-button";
 
-const adminLinks = [
+export const instant = false;
+
+const adminLinks: {
+  href: string;
+  label: string;
+  adminOnly?: boolean;
+}[] = [
   { href: "/quan-tri", label: "Tổng quan" },
   { href: "/quan-tri/danh-sach", label: "Danh sách góp ý" },
   { href: "/quan-tri/hom-thu", label: "Quản lý hòm thư" },
+  {
+    href: "/quan-tri/tai-khoan",
+    label: "Quản lý tài khoản",
+    adminOnly: true,
+  },
 ];
 
 export default async function AdminLayout({
@@ -57,7 +68,9 @@ export default async function AdminLayout({
         <div className="grid gap-6 md:grid-cols-[240px_1fr] md:gap-8">
           <aside className="h-fit rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
             <nav className="flex gap-2 overflow-x-auto md:flex-col">
-              {adminLinks.map((link) => (
+              {adminLinks
+              .filter((link) => !link.adminOnly || user.role === "ADMIN")
+              .map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}

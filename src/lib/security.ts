@@ -1,6 +1,6 @@
-
 import {
   createHmac,
+  randomBytes,
   scrypt,
   timingSafeEqual,
 } from "node:crypto";
@@ -63,6 +63,53 @@ function deriveKey(
     );
   });
 }
+
+
+/**
+ * Tạo PasswordHash bằng scrypt.
+ * Định dạng tương thích với verifyPassword().
+ */
+export async function hashPassword(
+  password: string
+): Promise<string> {
+  if (
+    typeof password !== "string" ||
+    password.length < 12 ||
+    password.length > 1024
+  ) {
+    throw new Error(
+      "Mật khẩu phải có ít nhất 12 ký tự và không vượt quá 1024 ký tự."
+    );
+  }
+
+  const N = 16384;
+  const r = 8;
+  const p = 1;
+
+  const salt = randomBytes(16);
+
+  const key = await deriveKey(
+    password,
+    salt,
+    KEY_LENGTH,
+    {
+      N,
+      r,
+      p,
+      maxmem: 64 * 1024 * 1024,
+    }
+  );
+
+  return [
+    "scrypt",
+    N,
+    r,
+    p,
+    salt.toString("base64url"),
+    key.toString("base64url"),
+  ].join("$");
+}
+
 
 /**
  * Xác minh PasswordHash có định dạng:
