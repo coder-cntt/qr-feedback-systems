@@ -1,4 +1,4 @@
-
+export const instant = false;
 const statistics = [
   { label: "Tổng số ý kiến", value: "0" },
   { label: "Chờ tiếp nhận", value: "0" },

@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { callAppsScript } from "@/lib/app-script";
 import { unstable_rethrow } from "next/navigation";
+import { connection } from "next/server";
 
 type PublicFeedbackResponse = {
   success: boolean;
@@ -26,6 +27,8 @@ type PublicFeedbackResponse = {
 };
 
 export async function GET(request: Request) {
+  await connection();
+
   try {
     const searchParams = new URL(request.url).searchParams;
 
@@ -65,6 +68,7 @@ export async function GET(request: Request) {
     return NextResponse.json(result);
   } catch (error) {
     unstable_rethrow(error);
+
     console.error("Get public feedback failed:", error);
 
     return NextResponse.json(

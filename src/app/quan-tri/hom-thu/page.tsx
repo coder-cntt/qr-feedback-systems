@@ -1,4 +1,4 @@
-
+export const instant = false;
 export default function MailboxManagementPage() {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-6">

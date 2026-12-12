@@ -1,5 +1,10 @@
 
 import Link from "next/link";
+import { connection } from "next/server";
+import { redirect } from "next/navigation";
+
+import { getCurrentUser } from "@/lib/auth";
+import LogoutButton from "@/components/logout-button";
 
 const adminLinks = [
   { href: "/quan-tri", label: "Tổng quan" },
@@ -7,31 +12,56 @@ const adminLinks = [
   { href: "/quan-tri/hom-thu", label: "Quản lý hòm thư" },
 ];
 
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Chuyển việc kiểm tra session sang thời điểm có request thực tế.
+  await connection();
+
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/dang-nhap");
+  }
+
   return (
     <div className="min-h-[70vh] bg-slate-50">
-      <div className="mx-auto max-w-7xl px-5 py-8">
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold text-slate-900">
-            Khu vực quản trị
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Quản lý ý kiến đóng góp và hòm thư QR.
-          </p>
+      <div className="mx-auto max-w-7xl px-4 py-5 sm:px-5 sm:py-8">
+        <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">
+              Khu vực quản trị
+            </h1>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Quản lý ý kiến đóng góp và hòm thư QR.
+            </p>
+
+            <p className="mt-2 text-sm text-slate-600">
+              Xin chào,{" "}
+              <span className="font-semibold">
+                {user.fullName || user.username}
+              </span>
+              {" · "}
+              <span className="font-medium">
+                {user.role}
+              </span>
+            </p>
+          </div>
+
+          <LogoutButton />
         </div>
 
-        <div className="grid gap-8 md:grid-cols-[240px_1fr]">
-          <aside className="h-fit rounded-xl border border-slate-200 bg-white p-4">
-            <nav className="space-y-2">
+        <div className="grid gap-6 md:grid-cols-[240px_1fr] md:gap-8">
+          <aside className="h-fit rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+            <nav className="flex gap-2 overflow-x-auto md:flex-col">
               {adminLinks.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
-                  className="block rounded-lg px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-primary-light hover:text-primary-dark"
+                  className="shrink-0 rounded-lg px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-primary-light hover:text-primary-dark"
                 >
                   {link.label}
                 </Link>

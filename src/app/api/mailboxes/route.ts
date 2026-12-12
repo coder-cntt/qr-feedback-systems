@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { callAppsScript } from "@/lib/app-script";
 import { unstable_rethrow } from "next/navigation";
+import { connection } from "next/server";
 
 type Mailbox = {
   mailboxId: string;
@@ -10,7 +11,9 @@ type Mailbox = {
   location: string;
 };
 
-export async function GET() {
+export async function GET(request: Request) {
+  await connection();
+
   try {
     const mailboxes = await callAppsScript<Mailbox[]>(
       "listActiveMailboxes"
@@ -21,7 +24,8 @@ export async function GET() {
       mailboxes,
     });
   } catch (error) {
-     unstable_rethrow(error);
+    unstable_rethrow(error);
+
     console.error("Get mailboxes failed:", error);
 
     return NextResponse.json(

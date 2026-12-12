@@ -1,4 +1,4 @@
-
+export const instant = false;
 export default function FeedbackListPage() {
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-6">

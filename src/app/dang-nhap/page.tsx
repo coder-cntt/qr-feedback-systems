@@ -1,50 +1,140 @@
 
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+
+type LoginResponse = {
+  success: boolean;
+  message?: string;
+};
+
 export default function LoginPage() {
+  const router = useRouter();
+
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    setError("");
+
+    if (!username.trim() || !password) {
+      setError("Vui lòng nhập tên đăng nhập và mật khẩu.");
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const response = await fetch("/api/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          username: username.trim(),
+          password,
+        }),
+      });
+
+      const result = (await response.json()) as LoginResponse;
+
+      if (!response.ok || !result.success) {
+        setError(
+          result.message || "Đăng nhập không thành công. Vui lòng thử lại."
+        );
+        return;
+      }
+
+      router.replace("/quan-tri");
+      router.refresh();
+    } catch {
+      setError("Không thể kết nối đến máy chủ. Vui lòng thử lại.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
   return (
-    <div className="mx-auto max-w-md px-5 py-20">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <h1 className="text-3xl font-bold text-slate-900">
-          Đăng nhập
-        </h1>
+    <main className="flex min-h-[70vh] items-center justify-center bg-slate-50 px-4 py-10">
+      <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <div className="mb-8 text-center">
+          <h1 className="text-2xl font-bold text-slate-900">
+            Đăng nhập quản trị
+          </h1>
 
-        <p className="mt-2 text-slate-600">
-          Khu vực dành cho người quản trị hệ thống.
-        </p>
+          <p className="mt-2 text-sm text-slate-500">
+            Đăng nhập để quản lý các ý kiến đóng góp.
+          </p>
+        </div>
 
-        <div className="mt-8 space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="mb-2 block text-sm font-medium">
+            <label
+              htmlFor="username"
+              className="mb-2 block text-sm font-medium text-slate-700"
+            >
               Tên đăng nhập
             </label>
+
             <input
+              id="username"
+              name="username"
               type="text"
               autoComplete="username"
+              value={username}
+              onChange={(event) => setUsername(event.target.value)}
+              disabled={isLoading}
+              required
+              className="h-12 w-full rounded-lg border border-slate-300 px-4 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
               placeholder="Nhập tên đăng nhập"
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-primary"
             />
           </div>
 
           <div>
-            <label className="mb-2 block text-sm font-medium">
+            <label
+              htmlFor="password"
+              className="mb-2 block text-sm font-medium text-slate-700"
+            >
               Mật khẩu
             </label>
+
             <input
+              id="password"
+              name="password"
               type="password"
               autoComplete="current-password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              disabled={isLoading}
+              required
+              className="h-12 w-full rounded-lg border border-slate-300 px-4 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
               placeholder="Nhập mật khẩu"
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-primary"
             />
           </div>
 
+          {error && (
+            <div
+              role="alert"
+              className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            >
+              {error}
+            </div>
+          )}
+
           <button
-            type="button"
-            disabled
-            className="w-full cursor-not-allowed rounded-lg bg-slate-300 px-6 py-3 font-semibold text-slate-600"
+            type="submit"
+            disabled={isLoading}
+            className="flex h-12 w-full items-center justify-center rounded-lg bg-blue-600 px-4 text-base font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Chưa kích hoạt đăng nhập
+            {isLoading ? "Đang đăng nhập..." : "Đăng nhập"}
           </button>
-        </div>
-      </div>
-    </div>
+        </form>
+      </section>
+    </main>
   );
 }
