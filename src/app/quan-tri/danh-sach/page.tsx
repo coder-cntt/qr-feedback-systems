@@ -1,18 +1,434 @@
-export const instant = false;
+
+"use client";
+
+import Link from "next/link";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+} from "react";
+
+type FeedbackItem = {
+  feedbackId: string;
+  mailboxId: string;
+  mailboxName: string;
+  location: string;
+  content: string;
+  status: string;
+  isPublic: boolean;
+  createdAt: string | null;
+  updatedAt: string | null;
+  respondedAt: string | null;
+};
+
+type FeedbackResponse = {
+  success: boolean;
+  message?: string;
+  stats?: {
+    total: number;
+    NEW: number;
+    IN_PROGRESS: number;
+    RESOLVED: number;
+    REJECTED: number;
+  };
+  pagination?: {
+    page: number;
+    pageSize: number;
+    total: number;
+    totalPages: number;
+  };
+  items?: FeedbackItem[];
+};
+
+const STATUS_OPTIONS = [
+  { value: "", label: "Tất cả trạng thái" },
+  { value: "NEW", label: "Mới tiếp nhận" },
+  { value: "IN_PROGRESS", label: "Đang xử lý" },
+  { value: "RESOLVED", label: "Đã giải quyết" },
+  { value: "REJECTED", label: "Đã từ chối" },
+];
+
+const STATUS_LABELS: Record<string, string> = {
+  NEW: "Mới tiếp nhận",
+  IN_PROGRESS: "Đang xử lý",
+  RESOLVED: "Đã giải quyết",
+  REJECTED: "Đã từ chối",
+};
+
+function statusClass(status: string) {
+  switch (status) {
+    case "RESOLVED":
+      return "bg-green-50 text-green-700";
+
+    case "IN_PROGRESS":
+      return "bg-blue-50 text-blue-700";
+
+    case "REJECTED":
+      return "bg-red-50 text-red-700";
+
+    default:
+      return "bg-amber-50 text-amber-700";
+  }
+}
+
+function formatDate(value: string | null) {
+  if (!value) return "Chưa có thông tin";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Chưa có thông tin";
+  }
+
+  return new Intl.DateTimeFormat("vi-VN", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
 export default function FeedbackListPage() {
+  const [items, setItems] = useState<FeedbackItem[]>([]);
+  const [keyword, setKeyword] = useState("");
+  const [appliedKeyword, setAppliedKeyword] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const loadFeedbacks = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const params = new URLSearchParams({
+          page: String(page),
+          pageSize: "10",
+          keyword: appliedKeyword,
+          status,
+        });
+
+        const response = await fetch(
+          `/api/admin/feedback?${params.toString()}`,
+          {
+            method: "GET",
+            cache: "no-store",
+            signal,
+          }
+        );
+
+        const result =
+          (await response.json()) as FeedbackResponse;
+
+        if (!response.ok || !result.success) {
+          throw new Error(
+            result.message || "Không thể tải danh sách góp ý."
+          );
+        }
+
+        setItems(result.items || []);
+        setTotal(result.pagination?.total || 0);
+        setTotalPages(result.pagination?.totalPages || 0);
+
+      } catch (err) {
+        if (
+          err instanceof Error &&
+          err.name === "AbortError"
+        ) {
+          return;
+        }
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Đã xảy ra lỗi khi tải dữ liệu."
+        );
+
+        setItems([]);
+        setTotal(0);
+        setTotalPages(0);
+
+      } finally {
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
+      }
+    },
+    [page, appliedKeyword, status]
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    void loadFeedbacks(controller.signal);
+
+    return () => controller.abort();
+  }, [loadFeedbacks]);
+
+  function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    setPage(1);
+    setAppliedKeyword(keyword.trim());
+  }
+
+  function handleStatusChange(value: string) {
+    setStatus(value);
+    setPage(1);
+  }
+
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6">
-      <h2 className="text-xl font-bold text-slate-900">
-        Danh sách ý kiến
-      </h2>
+    <div className="space-y-6">
+      {/* Tiêu đề */}
+      <div>
+        <h2 className="text-xl font-bold text-slate-900">
+          Danh sách góp ý
+        </h2>
 
-      <p className="mt-3 text-slate-600">
-        Danh sách các ý kiến được gửi đến hệ thống sẽ hiển thị tại đây.
-      </p>
-
-      <div className="mt-6 rounded-lg bg-slate-50 p-6 text-center text-sm text-slate-500">
-        Chưa có dữ liệu góp ý.
+        <p className="mt-1 text-sm text-slate-500">
+          Theo dõi, tìm kiếm và quản lý các ý kiến được gửi đến hệ thống.
+        </p>
       </div>
+
+      {/* Thống kê */}
+      <div className="rounded-xl border border-slate-200 bg-white p-5">
+        <p className="text-sm text-slate-500">
+          Tổng số góp ý phù hợp với bộ lọc
+        </p>
+
+        <p className="mt-2 text-3xl font-bold text-slate-900">
+          {total.toLocaleString("vi-VN")}
+        </p>
+      </div>
+
+      {/* Tìm kiếm và lọc */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <form
+          onSubmit={handleSearch}
+          className="grid gap-4 md:grid-cols-[1fr_220px_auto]"
+        >
+          <div>
+            <label
+              htmlFor="feedbackKeyword"
+              className="mb-2 block text-sm font-medium text-slate-700"
+            >
+              Tìm kiếm góp ý
+            </label>
+
+            <input
+              id="feedbackKeyword"
+              type="text"
+              value={keyword}
+              onChange={(event) =>
+                setKeyword(event.target.value)
+              }
+              placeholder="Nhập FeedbackID, nội dung hoặc hòm thư..."
+              maxLength={200}
+              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="feedbackStatus"
+              className="mb-2 block text-sm font-medium text-slate-700"
+            >
+              Lọc trạng thái
+            </label>
+
+            <select
+              id="feedbackStatus"
+              value={status}
+              onChange={(event) =>
+                handleStatusChange(event.target.value)
+              }
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            >
+              {STATUS_OPTIONS.map((option) => (
+                <option
+                  key={option.value}
+                  value={option.value}
+                >
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-end">
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60 md:w-auto"
+            >
+              Tìm kiếm
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* Thông báo lỗi */}
+      {error && (
+        <div
+          role="alert"
+          className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+        >
+          {error}
+
+          <button
+            type="button"
+            onClick={() => void loadFeedbacks()}
+            className="ml-2 font-semibold underline"
+          >
+            Thử lại
+          </button>
+        </div>
+      )}
+
+      {/* Danh sách */}
+      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="flex flex-col gap-2 border-b border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h3 className="font-semibold text-slate-900">
+              Các góp ý đã tiếp nhận
+            </h3>
+
+            <p className="mt-1 text-sm text-slate-500">
+              Hiển thị {items.length} góp ý trên trang hiện tại.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void loadFeedbacks()}
+            disabled={loading}
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+          >
+            Làm mới
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="p-12 text-center text-sm text-slate-500">
+            Đang tải danh sách góp ý...
+          </div>
+        ) : error ? (
+          <div className="p-10 text-center text-sm text-slate-500">
+            Không thể hiển thị dữ liệu.
+          </div>
+        ) : items.length === 0 ? (
+          <div className="p-12 text-center">
+            <p className="font-medium text-slate-700">
+              Không tìm thấy góp ý nào.
+            </p>
+
+            <p className="mt-2 text-sm text-slate-500">
+              Hãy thử thay đổi từ khóa hoặc trạng thái lọc.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-slate-100">
+            {items.map((item) => (
+              <article
+                key={item.feedbackId}
+                className="p-5 transition hover:bg-slate-50/70"
+              >
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h4 className="font-semibold text-slate-900">
+                        {item.mailboxName || "Hòm thư góp ý"}
+                      </h4>
+
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-medium ${statusClass(item.status)}`}
+                      >
+                        {STATUS_LABELS[item.status] || item.status}
+                      </span>
+                    </div>
+
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">
+                      {item.content}
+                    </p>
+
+                    <div className="mt-3 flex flex-col gap-1 text-xs text-slate-400 sm:flex-row sm:flex-wrap sm:gap-x-4">
+                      <span>
+                        Mã: {item.feedbackId}
+                      </span>
+
+                      <span>
+                        Hòm thư: {item.mailboxId}
+                      </span>
+
+                      {item.location && (
+                        <span>
+                          Địa điểm: {item.location}
+                        </span>
+                      )}
+
+                      <span>
+                        Gửi lúc: {formatDate(item.createdAt)}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 items-center">
+                    <Link
+                      href={`/quan-tri/chi-tiet/${encodeURIComponent(item.feedbackId)}`}
+                      className="inline-flex items-center justify-center rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white"
+                    >
+                      Xem chi tiết
+                    </Link>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
+        {/* Phân trang */}
+        {!loading && !error && totalPages > 0 && (
+          <div className="flex flex-col gap-3 border-t border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-500">
+              Trang {page} / {totalPages}
+              {" · "}
+              Tổng {total.toLocaleString("vi-VN")} góp ý
+            </p>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={page <= 1}
+                onClick={() =>
+                  setPage((current) => Math.max(1, current - 1))
+                }
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Trước
+              </button>
+
+              <button
+                type="button"
+                disabled={page >= totalPages}
+                onClick={() =>
+                  setPage((current) =>
+                    Math.min(totalPages, current + 1)
+                  )
+                }
+                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Tiếp
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

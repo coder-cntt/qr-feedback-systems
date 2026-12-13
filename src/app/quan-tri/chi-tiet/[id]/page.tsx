@@ -1,33 +1,567 @@
 
-type FeedbackDetailPageProps = {
-  params: Promise<{
-    id: string;
-  }>;
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+
+type Feedback = {
+  feedbackId: string;
+  mailboxId: string;
+  mailboxName: string;
+  location: string;
+  description?: string;
+  content: string;
+  status: string;
+  isPublic: boolean;
+  createdAt: string | null;
+  updatedAt: string | null;
+  respondedAt: string | null;
 };
-export const instant = false;
-export default async function FeedbackDetailPage({
-  params,
-}: FeedbackDetailPageProps) {
-  const { id } = await params;
+
+type FeedbackResponse = {
+  responseId: string;
+  feedbackId: string;
+  adminId: string;
+  adminName: string;
+  content: string;
+  createdAt: string | null;
+};
+
+type FeedbackHistory = {
+  historyId: string;
+  oldStatus: string;
+  newStatus: string;
+  changedBy: string;
+  changedByName: string;
+  note: string;
+  createdAt: string | null;
+};
+
+type DetailResult = {
+  success: boolean;
+  message?: string;
+  feedback?: Feedback;
+  responses?: FeedbackResponse[];
+  history?: FeedbackHistory[];
+};
+
+const STATUS_OPTIONS = [
+  { value: "NEW", label: "Mới" },
+  { value: "IN_PROGRESS", label: "Đang xử lý" },
+  { value: "RESOLVED", label: "Đã giải quyết" },
+  { value: "REJECTED", label: "Từ chối" },
+];
+
+function getStatusLabel(status: string) {
+  return (
+    STATUS_OPTIONS.find((item) => item.value === status)?.label ||
+    status
+  );
+}
+
+function getStatusStyle(status: string) {
+  switch (status) {
+    case "NEW":
+      return "bg-blue-100 text-blue-700";
+
+    case "IN_PROGRESS":
+      return "bg-amber-100 text-amber-700";
+
+    case "RESOLVED":
+      return "bg-green-100 text-green-700";
+
+    case "REJECTED":
+      return "bg-red-100 text-red-700";
+
+    default:
+      return "bg-slate-100 text-slate-700";
+  }
+}
+
+function formatDate(value: string | null) {
+  if (!value) return "Chưa có thông tin";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Chưa có thông tin";
+  }
+
+  return new Intl.DateTimeFormat("vi-VN", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
+export default function FeedbackDetailPage() {
+  const params = useParams<{ id: string }>();
+  const feedbackId = params.id;
+
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [responses, setResponses] = useState<FeedbackResponse[]>([]);
+  const [history, setHistory] = useState<FeedbackHistory[]>([]);
+
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  const [newResponse, setNewResponse] = useState("");
+  const [newStatus, setNewStatus] = useState("NEW");
+
+  // Tải thông tin chi tiết góp ý.
+  const loadDetail = useCallback(async () => {
+    try {
+      setError("");
+
+      const response = await fetch(
+        `/api/admin/feedback/${encodeURIComponent(feedbackId)}`,
+        {
+          method: "GET",
+          cache: "no-store",
+        }
+      );
+
+      const result: DetailResult = await response.json();
+
+      if (!response.ok || !result.success || !result.feedback) {
+        throw new Error(
+          result.message || "Không thể tải chi tiết góp ý."
+        );
+      }
+
+      setFeedback(result.feedback);
+      setResponses(result.responses || []);
+      setHistory(result.history || []);
+      setNewStatus(result.feedback.status);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Đã xảy ra lỗi khi tải dữ liệu."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [feedbackId]);
+
+  useEffect(() => {
+    void loadDetail();
+  }, [loadDetail]);
+
+  // Cập nhật trạng thái và gửi phản hồi.
+  async function handleUpdateFeedback(
+    event: React.FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+
+    if (!feedback) return;
+
+    const content = newResponse.trim();
+    const isStatusChanged = newStatus !== feedback.status;
+
+    if (!isStatusChanged && !content) {
+      setError("Vui lòng thay đổi trạng thái hoặc nhập nội dung phản hồi.");
+      return;
+    }
+
+    if (content.length > 5000) {
+      setError("Nội dung phản hồi không được vượt quá 5000 ký tự.");
+      return;
+    }
+
+    setSubmitting(true);
+    setError("");
+    setSuccess("");
+
+    const errors: string[] = [];
+    let statusUpdated = false;
+    let responseSent = false;
+
+    try {
+      // 1. Cập nhật trạng thái nếu có thay đổi.
+      if (isStatusChanged) {
+        try {
+          const statusResponse = await fetch(
+            "/api/admin/feedback/status",
+            {
+              method: "PATCH",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                feedbackId,
+                newStatus,
+              }),
+            }
+          );
+
+          const statusResult = await statusResponse.json();
+
+          if (!statusResponse.ok || !statusResult.success) {
+            throw new Error(
+              statusResult.message || "Không thể cập nhật trạng thái."
+            );
+          }
+
+          statusUpdated = true;
+        } catch (err) {
+          errors.push(
+            err instanceof Error
+              ? err.message
+              : "Cập nhật trạng thái thất bại."
+          );
+        }
+      }
+
+      // 2. Gửi phản hồi nếu người dùng đã nhập nội dung.
+      if (content) {
+        try {
+          const response = await fetch(
+            `/api/admin/feedback/${encodeURIComponent(feedbackId)}/responses`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ content }),
+            }
+          );
+
+          const result = await response.json();
+
+          if (!response.ok || !result.success) {
+            throw new Error(
+              result.message || "Không thể gửi phản hồi."
+            );
+          }
+
+          responseSent = true;
+          setNewResponse("");
+        } catch (err) {
+          errors.push(
+            err instanceof Error
+              ? err.message
+              : "Gửi phản hồi thất bại."
+          );
+        }
+      }
+
+      // Tải lại dữ liệu sau khi xử lý.
+      await loadDetail();
+
+      if (errors.length > 0) {
+        setError(errors.join(" "));
+      } else if (statusUpdated && responseSent) {
+        setSuccess("Đã cập nhật trạng thái và gửi phản hồi thành công.");
+      } else if (statusUpdated) {
+        setSuccess("Đã cập nhật trạng thái thành công.");
+      } else if (responseSent) {
+        setSuccess("Đã gửi phản hồi thành công.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+
+  if (loading) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+        Đang tải thông tin góp ý...
+      </div>
+    );
+  }
+
+  if (!feedback) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-6">
+        <p className="font-medium text-red-600">
+          {error || "Không tìm thấy góp ý."}
+        </p>
+
+        <Link
+          href="/quan-tri/danh-sach"
+          className="mt-5 inline-block text-sm font-semibold text-primary-dark hover:underline"
+        >
+          ← Quay lại danh sách góp ý
+        </Link>
+      </div>
+    );
+  }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-6">
-      <h2 className="text-xl font-bold text-slate-900">
-        Chi tiết ý kiến
-      </h2>
+    <div className="space-y-6">
+      {/* Tiêu đề */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <Link
+            href="/quan-tri/danh-sach"
+            className="text-sm font-medium text-primary-dark hover:underline"
+          >
+            ← Quay lại danh sách
+          </Link>
 
-      <div className="mt-5">
-        <p className="text-sm text-slate-500">
-          Mã ý kiến
-        </p>
-        <p className="mt-1 font-semibold text-primary-dark">
-          {id}
-        </p>
+          <h2 className="mt-3 text-xl font-bold text-slate-900">
+            Chi tiết góp ý
+          </h2>
+
+          <p className="mt-1 text-sm text-slate-500">
+            Mã góp ý: {feedback.feedbackId}
+          </p>
+        </div>
+
+        <span
+          className={`w-fit rounded-full px-3 py-1.5 text-sm font-semibold ${getStatusStyle(
+            feedback.status
+          )}`}
+        >
+          {getStatusLabel(feedback.status)}
+        </span>
       </div>
 
-      <p className="mt-6 text-sm text-slate-500">
-        Thông tin chi tiết sẽ được kết nối với dữ liệu ở giai đoạn sau.
-      </p>
+      {/* Thông báo */}
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {error}
+        </div>
+      )}
+
+      {success && (
+        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700">
+          {success}
+        </div>
+      )}
+
+      {/* Nội dung góp ý */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+        <h3 className="text-lg font-bold text-slate-900">
+          Nội dung góp ý
+        </h3>
+
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
+          <div>
+            <p className="text-xs text-slate-500">
+              Mã góp ý
+            </p>
+            <p className="mt-1 font-semibold text-slate-800">
+              {feedback.feedbackId}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs text-slate-500">
+              Mã hòm thư
+            </p>
+            <p className="mt-1 font-semibold text-slate-800">
+              {feedback.mailboxId}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs text-slate-500">
+              Tên hòm thư
+            </p>
+            <p className="mt-1 font-semibold text-slate-800">
+              {feedback.mailboxName}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs text-slate-500">
+              Vị trí
+            </p>
+            <p className="mt-1 font-semibold text-slate-800">
+              {feedback.location || "Chưa có thông tin"}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs text-slate-500">
+              Ngày gửi
+            </p>
+            <p className="mt-1 font-medium text-slate-800">
+              {formatDate(feedback.createdAt)}
+            </p>
+          </div>
+
+          <div>
+            <p className="text-xs text-slate-500">
+              Cập nhật gần nhất
+            </p>
+            <p className="mt-1 font-medium text-slate-800">
+              {formatDate(feedback.updatedAt)}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-6 border-t border-slate-100 pt-5">
+          <p className="text-sm font-semibold text-slate-700">
+            Nội dung người gửi
+          </p>
+
+          <div className="mt-3 whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-4 text-sm leading-7 text-slate-800">
+            {feedback.content}
+          </div>
+        </div>
+
+        <div className="mt-4 text-sm">
+          <span className="text-slate-500">
+            Công khai:
+          </span>{" "}
+          <span className="font-medium text-slate-800">
+            {feedback.isPublic ? "Có" : "Không"}
+          </span>
+        </div>
+      </section>
+
+    {/* Xử lý góp ý */}
+    <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+      <h3 className="text-lg font-bold text-slate-900">
+        Xử lý góp ý
+      </h3>
+
+      <form
+        onSubmit={handleUpdateFeedback}
+        className="mt-5 space-y-5"
+      >
+        {/* Trạng thái */}
+        <div>
+          <label
+            htmlFor="newStatus"
+            className="mb-2 block text-sm font-medium text-slate-700"
+          >
+            Trạng thái mới
+          </label>
+
+          <select
+            id="newStatus"
+            value={newStatus}
+            onChange={(event) => setNewStatus(event.target.value)}
+            disabled={submitting}
+            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+          >
+            {STATUS_OPTIONS.map((item) => (
+              <option key={item.value} value={item.value}>
+                {item.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Nội dung phản hồi */}
+        <div>
+          <label
+            htmlFor="newResponse"
+            className="mb-2 block text-sm font-medium text-slate-700"
+          >
+            Nội dung phản hồi
+          </label>
+
+          <textarea
+            id="newResponse"
+            value={newResponse}
+            onChange={(event) => setNewResponse(event.target.value)}
+            maxLength={5000}
+            rows={5}
+            disabled={submitting}
+            placeholder="Nhập nội dung phản hồi cho ý kiến này..."
+            className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm leading-6 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+          />
+
+          <p className="mt-1 text-right text-xs text-slate-400">
+            {newResponse.length}/5000
+          </p>
+        </div>
+
+        {/* Nút cập nhật duy nhất */}
+        <button
+          type="submit"
+          disabled={
+            submitting ||
+            (newStatus === feedback.status && !newResponse.trim())
+          }
+          className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {submitting ? "Đang cập nhật..." : "Cập nhật"}
+        </button>
+      </form>
+    </section>
+
+      {/* Danh sách phản hồi */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+        <h3 className="text-lg font-bold text-slate-900">
+          Lịch sử phản hồi ({responses.length})
+        </h3>
+
+        {responses.length === 0 ? (
+          <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
+            Chưa có phản hồi nào.
+          </p>
+        ) : (
+          <div className="mt-5 space-y-4">
+            {responses.map((item) => (
+              <div
+                key={item.responseId}
+                className="rounded-lg border border-slate-200 p-4"
+              >
+                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm font-semibold text-slate-800">
+                    {item.adminName}
+                  </p>
+
+                  <p className="text-xs text-slate-500">
+                    {formatDate(item.createdAt)}
+                  </p>
+                </div>
+
+                <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">
+                  {item.content}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Lịch sử trạng thái */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+        <h3 className="text-lg font-bold text-slate-900">
+          Lịch sử trạng thái ({history.length})
+        </h3>
+
+        {history.length === 0 ? (
+          <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
+            Chưa có lịch sử thay đổi trạng thái.
+          </p>
+        ) : (
+          <div className="mt-5 space-y-5">
+            {history.map((item) => (
+              <div
+                key={item.historyId}
+                className="border-l-2 border-primary-light pl-4"
+              >
+                <p className="text-sm font-semibold text-slate-800">
+                  {getStatusLabel(item.oldStatus)} →{" "}
+                  {getStatusLabel(item.newStatus)}
+                </p>
+
+                <p className="mt-1 text-xs text-slate-500">
+                  {item.changedByName} · {formatDate(item.createdAt)}
+                </p>
+
+                {item.note && (
+                  <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">
+                    Ghi chú: {item.note}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
