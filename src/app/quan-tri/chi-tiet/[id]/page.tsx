@@ -111,6 +111,7 @@ export default function FeedbackDetailPage() {
   const [newResponse, setNewResponse] = useState("");
   const [newStatus, setNewStatus] = useState("NEW");
 
+  const [visibilitySubmitting, setVisibilitySubmitting] = useState(false);
   // Tải thông tin chi tiết góp ý.
   const loadDetail = useCallback(async () => {
     try {
@@ -185,15 +186,14 @@ export default function FeedbackDetailPage() {
       if (isStatusChanged) {
         try {
           const statusResponse = await fetch(
-            "/api/admin/feedback/status",
+           `/api/admin/feedback/${encodeURIComponent(feedbackId)}/status`,
             {
               method: "PATCH",
               headers: {
                 "Content-Type": "application/json",
               },
               body: JSON.stringify({
-                feedbackId,
-                newStatus,
+                status: newStatus,
               }),
             }
           );
@@ -273,6 +273,53 @@ export default function FeedbackDetailPage() {
         Đang tải thông tin góp ý...
       </div>
     );
+  }
+
+  async function handleToggleVisibility() {
+    if (!feedback || visibilitySubmitting) return;
+
+    setVisibilitySubmitting(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const response = await fetch(
+        `/api/admin/feedback/${encodeURIComponent(feedbackId)}/visibility`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            isPublic: !feedback.isPublic,
+          }),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "Không thể thay đổi trạng thái công khai."
+        );
+      }
+
+      setFeedback((current) =>
+        current
+          ? { ...current, isPublic: result.isPublic }
+          : current
+      );
+
+      setSuccess(result.message || "Đã cập nhật trạng thái công khai.");
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Đã xảy ra lỗi khi thay đổi trạng thái công khai."
+      );
+    } finally {
+      setVisibilitySubmitting(false);
+    }
   }
 
   if (!feedback) {
@@ -407,13 +454,35 @@ export default function FeedbackDetailPage() {
           </div>
         </div>
 
-        <div className="mt-4 text-sm">
-          <span className="text-slate-500">
-            Công khai:
-          </span>{" "}
-          <span className="font-medium text-slate-800">
-            {feedback.isPublic ? "Có" : "Không"}
-          </span>
+        <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-slate-700">
+              Trạng thái công khai
+            </p>
+
+            <p className="mt-1 text-sm text-slate-500">
+              {feedback.isPublic
+                ? "Góp ý và toàn bộ phản hồi đang được công khai."
+                : "Góp ý và toàn bộ phản hồi đang ở chế độ riêng tư."}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleToggleVisibility}
+            disabled={visibilitySubmitting}
+            className={`rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              feedback.isPublic
+                ? "bg-slate-600 hover:bg-slate-700"
+                : "bg-primary hover:bg-primary-dark"
+            }`}
+          >
+            {visibilitySubmitting
+              ? "Đang cập nhật..."
+              : feedback.isPublic
+                ? "Chuyển về riêng tư"
+                : "Công khai góp ý"}
+          </button>
         </div>
       </section>
 
