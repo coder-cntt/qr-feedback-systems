@@ -1,4 +1,6 @@
-// Cho phép route xử lý dữ liệu runtime
+
+import { connection } from "next/server";
+import { callAppsScript } from "@/lib/app-script";
 import FeedbackForm from "./feedback-form";
 
 type FeedbackPageProps = {
@@ -7,13 +9,35 @@ type FeedbackPageProps = {
   }>;
 };
 
-// Giữ cấu hình hiện tại của dự án.
+type Mailbox = {
+  mailboxId: string;
+  name: string;
+  description: string;
+  location: string;
+};
+
 export const instant = false;
 
 export default async function FeedbackPage({
   params,
 }: FeedbackPageProps) {
+  await connection();
+
   const { mailboxId } = await params;
+
+  let mailbox: Mailbox | undefined;
+
+  try {
+    const mailboxes = await callAppsScript<Mailbox[]>(
+      "listActiveMailboxes"
+    );
+
+    mailbox = mailboxes.find(
+      (item) => item.mailboxId === mailboxId
+    );
+  } catch (error) {
+    console.error("Load mailbox failed:", error);
+  }
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-16">
@@ -31,17 +55,66 @@ export default async function FeedbackPage({
           chất lượng phục vụ.
         </p>
 
-        <div className="mt-8 rounded-lg bg-slate-50 p-4">
-          <span className="text-sm text-slate-500">
-            Mã hòm thư:
-          </span>
+        {!mailbox ? (
+          <div className="mt-8 rounded-lg border border-red-200 bg-red-50 p-5">
+            <h2 className="font-semibold text-red-700">
+              Hòm thư không khả dụng
+            </h2>
 
-          <p className="mt-1 font-bold text-primary-dark">
-            {mailboxId}
-          </p>
-        </div>
+            <p className="mt-2 text-sm text-red-600">
+              Hòm thư không tồn tại, đã ngừng hoạt động
+              hoặc hệ thống chưa thể tải thông tin.
+            </p>
+          </div>
+        ) : (
+          <>
+            <div className="mt-8 space-y-4 rounded-xl bg-slate-50 p-5">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Tên hòm thư
+                </p>
 
-        <FeedbackForm mailboxId={mailboxId} />
+                <p className="mt-1 text-lg font-bold text-slate-900">
+                  {mailbox.name}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Địa điểm
+                </p>
+
+                <p className="mt-1 font-semibold text-primary-dark">
+                  {mailbox.location}
+                </p>
+              </div>
+
+              {mailbox.description && (
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                    Mô tả
+                  </p>
+
+                  <p className="mt-1 text-sm text-slate-700">
+                    {mailbox.description}
+                  </p>
+                </div>
+              )}
+
+              <div className="border-t border-slate-200 pt-3">
+                <p className="text-xs text-slate-500">
+                  Mã hòm thư
+                </p>
+
+                <p className="mt-1 font-mono font-bold text-primary-dark">
+                  {mailbox.mailboxId}
+                </p>
+              </div>
+            </div>
+
+            <FeedbackForm mailboxId={mailbox.mailboxId} />
+          </>
+        )}
       </div>
     </div>
   );
