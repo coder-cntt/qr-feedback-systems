@@ -4,7 +4,7 @@ import Link from "next/link";
 const links = [
   { href: "/trang-chu", label: "Trang chủ" },
   { href: "/tra-cuu", label: "Tra cứu ý kiến" },
-  { href: "/dang-nhap", label: "Quản trị" },
+  { href: "/quan-tri", label: "Quản trị" },
 ];
 
 export default function SiteHeader() {
