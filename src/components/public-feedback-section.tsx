@@ -15,6 +15,9 @@ type PublicFeedback = {
   location: string;
   content: string;
 
+  // Thời điểm gửi góp ý.
+  createdAt: string | null;
+
   responses?: Array<{
     responseId: string;
     content: string;
@@ -45,6 +48,26 @@ type Props = {
   mailboxes: Mailbox[];
 };
 
+function formatDateTime(value: string | null) {
+  if (!value) return "Chưa có thông tin";
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return "Chưa có thông tin";
+  }
+
+  return new Intl.DateTimeFormat("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: "Asia/Ho_Chi_Minh",
+  }).format(date);
+}
+
 function formatDate(value: string | null) {
   if (!value) return "Chưa có thông tin";
 
@@ -58,6 +81,7 @@ function formatDate(value: string | null) {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
+    timeZone: "Asia/Ho_Chi_Minh",
   }).format(date);
 }
 
@@ -194,9 +218,9 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
   }
 
   return (
-    <section className="bg-slate-50 py-14 sm:py-16">
+    <section className="bg-slate-50 py-16 sm:py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto mb-10 max-w-3xl text-center">
+        <div className="mx-auto mb-12 max-w-3xl text-center">
           <p className="text-sm font-semibold uppercase tracking-wider text-primary">
             Công khai và minh bạch
           </p>
@@ -267,14 +291,35 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
         </form>
 
         {/* Số lượng kết quả */}
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h3 className="text-base font-semibold text-slate-800">
-            Danh sách góp ý công khai
-          </h3>
+        {/* Tiêu đề danh sách và chú giải */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 sm:px-5">
+          {/* Tiêu đề và số lượng */}
+          <div className="flex min-w-0 items-center gap-3">
+            <h3 className="text-sm font-bold text-slate-800 sm:text-base">
+              Danh sách góp ý công khai
+            </h3>
 
-          <p className="text-sm text-slate-500">
-            {total} kết quả
-          </p>
+            <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+              {total} kết quả
+            </span>
+          </div>
+
+          {/* Chú giải màu sắc */}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <div className="flex items-center gap-2">
+              <span className="h-3 w-3 shrink-0 rounded-sm bg-blue-500" />
+              <span className="text-xs font-medium text-slate-600 sm:text-sm">
+                Nội dung góp ý
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="h-3 w-3 shrink-0 rounded-sm bg-emerald-500" />
+              <span className="text-xs font-medium text-slate-600 sm:text-sm">
+                Phản hồi từ đơn vị
+              </span>
+            </div>
+          </div>
         </div>
 
         {/* Trạng thái tải dữ liệu */}
@@ -305,78 +350,101 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
         )}
 
         {/* Danh sách thẻ */}
+        
+        {/* Chú giải màu sắc */}
         {!loading && !error && items.length > 0 && (
-          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {items.map((item, index) => (
-              <article
-                key={`${item.resolvedAt || "feedback"}-${index}`}
-                className="flex min-w-0 flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="rounded-full bg-primary-light px-3 py-1 text-xs font-semibold text-primary-dark">
-                    Đã giải quyết
-                  </span>
+          <>
+            {/* Danh sách góp ý */}
+            <div className="space-y-5">
+              {items.map((item, index) => (
+                <article
+                  key={`${item.resolvedAt || "feedback"}-${index}`}
+                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+                >
+                  {/* Thông tin hòm thư */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+                    <div className="min-w-0">
+                      <h4 className="text-base font-bold text-slate-900 sm:text-lg">
+                        Hòm thư {item.mailboxName}
+                      </h4>
 
-                  <time className="text-xs text-slate-500">
-                    {formatDate(item.resolvedAt)}
-                  </time>
-                </div>
+                      {item.location && (
+                        <p className="mt-1 text-sm font-medium text-slate-600">
+                          Địa điểm: {item.location}
+                        </p>
+                      )}
+                    </div>
 
-                <h4 className="mt-4 font-semibold text-slate-900">
-                  {item.mailboxName}
-                </h4>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                        Đã giải quyết
+                      </span>
 
-                {item.location && (
-                  <p className="mt-1 text-sm text-slate-500">
-                    {item.location}
-                  </p>
-                )}
+                      <time className="text-xs text-slate-500">
+                        {formatDate(item.resolvedAt)}
+                      </time>
+                    </div>
+                  </div>
 
-                <div className="mt-4 flex-1">
-                  <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
-                    {item.content}
-                  </p>
-                </div>
+                  {/* Nội dung góp ý */}
+                  <div className="px-5 pt-5 sm:px-6">
+                    <div className="mt-4 flex-1">
+                      <div className="rounded-xl border-l-4 border-blue-500 bg-blue-50 p-4 sm:p-5">
+                        <p className="whitespace-pre-wrap break-words text-base font-semibold leading-7 text-slate-900 sm:text-lg">
+                          {item.content}
+                        </p>
 
-                {((item.responses && item.responses.length > 0) ||
-                  item.responseContent) && (
-                  <div className="mt-5 rounded-xl bg-slate-50 p-4">
-                    <p className="text-xs font-bold uppercase tracking-wide text-primary-dark">
-                      Lịch sử phản hồi
-                      {item.responses?.length
-                        ? ` (${item.responses.length})`
-                        : ""}
-                    </p>
+                        <div className="mt-3 flex items-center justify-end gap-2 border-t border-blue-100 pt-3">
+                          <span className="text-xs font-medium text-blue-700">
+                              Gửi lúc:
+                          </span>
 
-                    {item.responses && item.responses.length > 0 ? (
-                      <div className="mt-3 space-y-3">
-                        {item.responses.map((response) => (
+                          <time className="text-xs font-semibold text-blue-900">
+                            {formatDateTime(item.createdAt)}
+                          </time>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Phản hồi từ đơn vị */}
+                  {((item.responses && item.responses.length > 0) ||
+                    item.responseContent) && (
+                    <div className="space-y-3 px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
+                      {item.responses && item.responses.length > 0 ? (
+                        item.responses.map((response) => (
                           <div
                             key={response.responseId}
-                            className="border-b border-slate-200 pb-3 last:border-0 last:pb-0"
+                            className="rounded-xl border-l-4 border-emerald-500 bg-emerald-50 p-4 sm:p-5"
                           >
-                            <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
+                            <p className="whitespace-pre-wrap break-words text-base font-semibold leading-7 text-slate-900 sm:text-lg">
                               {response.content}
                             </p>
 
-                            {response.createdAt && (
-                              <p className="mt-1 text-xs text-slate-400">
-                                {formatDate(response.createdAt)}
-                              </p>
-                            )}
+                            <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t border-emerald-100 pt-3">
+                              <span className="text-xs font-medium text-emerald-700">
+                                Phản hồi lúc:
+                              </span>
+
+                              <time className="text-xs font-semibold text-emerald-900">
+                                {formatDateTime(response.createdAt)}
+                              </time>
+                            </div>
                           </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
-                        {item.responseContent}
-                      </p>
-                    )}
-                  </div>
-                )}
-              </article>
-            ))}
-          </div>
+                        ))
+                      ) : (
+                        <div className="rounded-xl border-l-4 border-emerald-500 bg-emerald-50 p-4 sm:p-5">
+                          <p className="whitespace-pre-wrap break-words text-base font-semibold leading-7 text-slate-900 sm:text-lg">
+                            {item.responseContent}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          </>
         )}
 
         {/* Phân trang */}
