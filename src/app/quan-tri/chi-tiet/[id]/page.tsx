@@ -560,76 +560,88 @@ export default function FeedbackDetailPage() {
     </section>
 
       {/* Danh sách phản hồi */}
+
+      {/* Lịch sử xử lý: phản hồi và trạng thái trong cùng một khung */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
         <h3 className="text-lg font-bold text-slate-900">
-          Lịch sử phản hồi ({responses.length})
+          Lịch sử xử lý ({responses.length + history.length})
         </h3>
 
-        {responses.length === 0 ? (
-          <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
-            Chưa có phản hồi nào.
-          </p>
-        ) : (
-          <div className="mt-5 space-y-4">
-            {responses.map((item) => (
-              <div
-                key={item.responseId}
-                className="rounded-lg border border-slate-200 p-4"
-              >
-                <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                  <p className="text-sm font-semibold text-slate-800">
-                    {item.adminName}
-                  </p>
+        {/* Lịch sử phản hồi */}
+        <div className="mt-5">
+          <h4 className="text-sm font-semibold text-slate-700">
+            Lịch sử phản hồi ({responses.length})
+          </h4>
 
-                  <p className="text-xs text-slate-500">
-                    {formatDate(item.createdAt)}
+          {responses.length === 0 ? (
+            <p className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
+              Chưa có phản hồi nào.
+            </p>
+          ) : (
+            <div className="mt-3 space-y-3">
+              {responses.map((item) => (
+                <div
+                  key={item.responseId}
+                  className="rounded-lg border border-slate-200 p-4"
+                >
+                  <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                    <p className="text-sm font-semibold text-slate-800">
+                      {item.adminName}
+                    </p>
+
+                    <p className="text-xs text-slate-500">
+                      {formatDate(item.createdAt)}
+                    </p>
+                  </div>
+
+                  <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">
+                    {item.content}
                   </p>
                 </div>
+              ))}
+            </div>
+          )}
+        </div>
 
-                <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">
-                  {item.content}
-                </p>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+        {/* Đường phân cách */}
+        <div className="my-6 border-t border-slate-100" />
 
-      {/* Lịch sử trạng thái */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-        <h3 className="text-lg font-bold text-slate-900">
-          Lịch sử trạng thái ({history.length})
-        </h3>
+        {/* Lịch sử trạng thái */}
+        <div>
+          <h4 className="text-sm font-semibold text-slate-700">
+            Lịch sử trạng thái ({history.length})
+          </h4>
 
-        {history.length === 0 ? (
-          <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
-            Chưa có lịch sử thay đổi trạng thái.
-          </p>
-        ) : (
-          <div className="mt-5 space-y-5">
-            {history.map((item) => (
-              <div
-                key={item.historyId}
-                className="border-l-2 border-primary-light pl-4"
-              >
-                <p className="text-sm font-semibold text-slate-800">
-                  {getStatusLabel(item.oldStatus)} →{" "}
-                  {getStatusLabel(item.newStatus)}
-                </p>
-
-                <p className="mt-1 text-xs text-slate-500">
-                  {item.changedByName} · {formatDate(item.createdAt)}
-                </p>
-
-                {item.note && (
-                  <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">
-                    Ghi chú: {item.note}
+          {history.length === 0 ? (
+            <p className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
+              Chưa có lịch sử thay đổi trạng thái.
+            </p>
+          ) : (
+            <div className="mt-4 space-y-4">
+              {history.map((item) => (
+                <div
+                  key={item.historyId}
+                  className="border-l-2 border-primary-light pl-4"
+                >
+                  <p className="text-sm font-semibold text-slate-800">
+                    {getStatusLabel(item.oldStatus)} →{" "}
+                    {getStatusLabel(item.newStatus)}
                   </p>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
+
+                  <p className="mt-1 text-xs text-slate-500">
+                    {item.changedByName} · {formatDate(item.createdAt)}
+                  </p>
+
+                  {item.note && (
+                    <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">
+                      Ghi chú: {item.note}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </section>
     </div>
   );

@@ -17,11 +17,22 @@ type PublicFeedbackResponse = {
     total: number;
     totalPages: number;
   };
+  
   items?: Array<{
     mailboxName: string;
     location: string;
     content: string;
-    responseContent: string;
+
+    // Toàn bộ phản hồi của góp ý
+    responses: Array<{
+      responseId: string;
+      content: string;
+      createdAt: string | null;
+    }>;
+
+    // Giữ lại để tương thích dữ liệu cũ
+    responseContent?: string;
+
     resolvedAt: string | null;
   }>;
 };

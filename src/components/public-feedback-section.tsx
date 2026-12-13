@@ -14,7 +14,14 @@ type PublicFeedback = {
   mailboxName: string;
   location: string;
   content: string;
-  responseContent: string;
+
+  responses?: Array<{
+    responseId: string;
+    content: string;
+    createdAt: string | null;
+  }>;
+
+  responseContent?: string;
   resolvedAt: string | null;
 };
 
@@ -331,14 +338,40 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
                   </p>
                 </div>
 
-                {item.responseContent && (
+                {((item.responses && item.responses.length > 0) ||
+                  item.responseContent) && (
                   <div className="mt-5 rounded-xl bg-slate-50 p-4">
                     <p className="text-xs font-bold uppercase tracking-wide text-primary-dark">
-                      Phản hồi
+                      Lịch sử phản hồi
+                      {item.responses?.length
+                        ? ` (${item.responses.length})`
+                        : ""}
                     </p>
-                    <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
-                      {item.responseContent}
-                    </p>
+
+                    {item.responses && item.responses.length > 0 ? (
+                      <div className="mt-3 space-y-3">
+                        {item.responses.map((response) => (
+                          <div
+                            key={response.responseId}
+                            className="border-b border-slate-200 pb-3 last:border-0 last:pb-0"
+                          >
+                            <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
+                              {response.content}
+                            </p>
+
+                            {response.createdAt && (
+                              <p className="mt-1 text-xs text-slate-400">
+                                {formatDate(response.createdAt)}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
+                        {item.responseContent}
+                      </p>
+                    )}
                   </div>
                 )}
               </article>

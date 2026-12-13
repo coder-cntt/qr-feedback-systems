@@ -1,6 +1,4 @@
-
-import { NextResponse } from "next/server";
-import { connection } from "next/server";
+import { connection, NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { callAppsScript } from "@/lib/app-script";
 
