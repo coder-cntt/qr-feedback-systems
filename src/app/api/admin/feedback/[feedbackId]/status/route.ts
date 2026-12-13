@@ -6,7 +6,6 @@ import { callAppsScript } from "@/lib/app-script";
 
 const ALLOWED_STATUSES = [
   "NEW",
-  "RECEIVED",
   "IN_PROGRESS",
   "RESOLVED",
   "REJECTED",

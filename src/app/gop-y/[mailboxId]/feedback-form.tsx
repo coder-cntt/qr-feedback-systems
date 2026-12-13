@@ -10,7 +10,7 @@ type FeedbackFormProps = {
 type SubmitResult = {
   success: boolean;
   message: string;
-  trackingCode?: string;
+  feedbackId?: string;
 };
 
 export default function FeedbackForm({
@@ -25,7 +25,6 @@ export default function FeedbackForm({
     event: React.FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
-
     setError("");
 
     const trimmedContent = content.trim();
@@ -56,7 +55,7 @@ export default function FeedbackForm({
 
       const data: SubmitResult = await response.json();
 
-      if (!response.ok || !data.success) {
+      if (!response.ok || !data.success || !data.feedbackId) {
         throw new Error(data.message || "Gửi góp ý thất bại.");
       }
 
@@ -73,18 +72,18 @@ export default function FeedbackForm({
     }
   }
 
-  async function copyTrackingCode() {
-    if (!result?.trackingCode) return;
+  async function copyFeedbackId() {
+    if (!result?.feedbackId) return;
 
     try {
-      await navigator.clipboard.writeText(result.trackingCode);
-      alert("Đã sao chép mã tra cứu.");
+      await navigator.clipboard.writeText(result.feedbackId);
+      alert("Đã sao chép FeedbackID.");
     } catch {
       alert("Không thể sao chép. Vui lòng chọn và sao chép mã thủ công.");
     }
   }
 
-  if (result?.success && result.trackingCode) {
+  if (result?.success && result.feedbackId) {
     return (
       <div className="mt-8 rounded-xl border border-primary-light bg-primary-light p-6">
         <h2 className="text-xl font-bold text-primary-dark">
@@ -93,31 +92,30 @@ export default function FeedbackForm({
 
         <p className="mt-2 text-sm text-primary-dark">
           Hệ thống đã tiếp nhận ý kiến của bạn.
-          Hãy lưu lại mã tra cứu bên dưới để kiểm tra
-          trạng thái và phản hồi sau này.
+          Hãy lưu lại FeedbackID bên dưới để kiểm tra
+          trạng thái xử lý và phản hồi sau này.
         </p>
 
         <div className="mt-5 rounded-lg border border-primary-light bg-white p-4">
           <p className="text-sm text-slate-500">
-            Mã tra cứu của bạn
+            FeedbackID của bạn
           </p>
 
           <p className="mt-2 break-all font-mono text-lg font-bold text-slate-900">
-            {result.trackingCode}
+            {result.feedbackId}
           </p>
 
           <button
             type="button"
-            onClick={copyTrackingCode}
+            onClick={copyFeedbackId}
             className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark"
           >
-            Sao chép mã tra cứu
+            Sao chép FeedbackID
           </button>
         </div>
 
         <p className="mt-4 text-sm font-medium text-red-700">
-          Lưu ý: Mã tra cứu chỉ được hiển thị một lần.
-          Bạn cần tự lưu lại mã này.
+          Vui lòng lưu lại mã này để tra cứu góp ý sau này.
         </p>
       </div>
     );

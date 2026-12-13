@@ -6,7 +6,6 @@ type CreateFeedbackResult = {
   success: boolean;
   message: string;
   feedbackId?: string;
-  trackingCode?: string;
   status?: string;
   createdAt?: string;
 };
@@ -74,24 +73,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!result.trackingCode) {
-      console.error("Apps Script did not return a tracking code.");
+    if (!result.feedbackId) {
+      console.error("Apps Script did not return a FeedbackID.");
 
       return NextResponse.json(
         {
           success: false,
-          message: "Không nhận được mã tra cứu. Vui lòng liên hệ quản trị viên.",
+          message: "Không nhận được FeedbackID. Vui lòng liên hệ quản trị viên.",
         },
         { status: 502 }
       );
     }
 
-    // Chỉ trả mã tra cứu cho người gửi lần này.
-    // Không ghi mã tra cứu vào log.
     return NextResponse.json({
       success: true,
       message: result.message,
-      trackingCode: result.trackingCode,
+      feedbackId: result.feedbackId,
       status: result.status,
       createdAt: result.createdAt,
     });

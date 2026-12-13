@@ -51,28 +51,28 @@ export async function POST(request: Request) {
 
     const bodyRecord = body as Record<string, unknown>;
 
-    const trackingCode =
-    typeof bodyRecord.trackingCode === "string"
-        ? bodyRecord.trackingCode.trim()
+    const feedbackId =
+      typeof bodyRecord.feedbackId === "string"
+        ? bodyRecord.feedbackId.trim()
         : "";
 
-    if (!trackingCode) {
+    if (!feedbackId) {
       return NextResponse.json(
-        { success: false, message: "Vui lòng nhập mã tra cứu." },
+        { success: false, message: "Vui lòng nhập FeedbackID." },
         { status: 400 }
       );
     }
 
-    if (trackingCode.length > 200) {
+    if (feedbackId.length > 200) {
       return NextResponse.json(
-        { success: false, message: "Mã tra cứu không hợp lệ." },
+        { success: false, message: "FeedbackID không hợp lệ." },
         { status: 400 }
       );
     }
 
     const result = await callAppsScript<LookupResult>(
-      "getFeedbackByTrackingCode",
-      { trackingCode }
+      "getFeedbackById",
+      { feedbackId }
     );
 
     if (!result.success || !result.feedback) {

@@ -7,7 +7,6 @@ import { callAppsScript } from "@/lib/app-script";
 
 const FEEDBACK_STATUSES = [
   "NEW",
-  "RECEIVED",
   "IN_PROGRESS",
   "RESOLVED",
   "REJECTED",
@@ -35,7 +34,6 @@ type AdminFeedbackResponse = {
   stats?: {
     total: number;
     NEW: number;
-    RECEIVED: number;
     IN_PROGRESS: number;
     RESOLVED: number;
     REJECTED: number;

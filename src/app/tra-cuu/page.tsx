@@ -48,7 +48,7 @@ function formatDate(value: string | null) {
 }
 
 export default function LookupPage() {
-  const [trackingCode, setTrackingCode] = useState("");
+  const [feedbackId, setFeedbackId] = useState("");
   const [feedback, setFeedback] = useState<FeedbackLookup | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -59,10 +59,10 @@ export default function LookupPage() {
     setError("");
     setFeedback(null);
 
-    const code = trackingCode.trim();
+    const code = feedbackId.trim();
 
     if (!code) {
-      setError("Vui lòng nhập mã tra cứu.");
+      setError("Vui lòng nhập FeedbackID.");
       return;
     }
 
@@ -75,7 +75,7 @@ export default function LookupPage() {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          trackingCode: code,
+          feedbackId: code,
         }),
       });
 
@@ -119,10 +119,10 @@ export default function LookupPage() {
             </label>
 
             <input
-              id="trackingCode"
+              id="feedbackId"
               type="text"
-              value={trackingCode}
-              onChange={(event) => setTrackingCode(event.target.value)}
+              value={feedbackId}
+              onChange={(event) => setFeedbackId(event.target.value)}
               maxLength={200}
               placeholder="Nhập mã tra cứu của bạn"
               className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
