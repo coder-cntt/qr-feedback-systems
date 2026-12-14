@@ -17,6 +17,7 @@ export type SessionUser = {
   username: string;
   fullName: string;
   role: "ADMIN" | "STAFF";
+  sessionVersion: number;
 };
 
 type SessionPayload = {
@@ -243,6 +244,8 @@ export function verifySessionToken(
       !Number.isSafeInteger(payload.expiresAt) ||
       payload.expiresAt <= now ||
       payload.issuedAt > now + 60 ||
+      !Number.isSafeInteger(payload.user.sessionVersion) ||
+      payload.user.sessionVersion < 1 ||
       payload.expiresAt - payload.issuedAt !==
         SESSION_DURATION_SECONDS
     ) {

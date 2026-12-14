@@ -3,7 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 
 const links = [
-  { href: "/trang-chu", label: "Trang chủ" },
+  { href: "/", label: "Trang chủ" },
   { href: "/tra-cuu", label: "Tra cứu ý kiến" },
   { href: "/quan-tri", label: "Quản trị" },
 ];
@@ -15,7 +15,7 @@ export default function SiteHeader() {
 
         {/* Logo và thông tin đơn vị */}
         <Link
-          href="/trang-chu"
+          href="/"
           className="flex shrink-0 items-center gap-3"
         >
           <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white">

@@ -22,6 +22,7 @@ type AppsScriptAuthResponse = {
     fullName: string;
     role: string;
     status: string;
+    sessionVersion: number;
   };
 };
 
