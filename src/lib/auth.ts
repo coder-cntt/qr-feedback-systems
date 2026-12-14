@@ -134,16 +134,16 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
   const user = session.user;
 
   try {
-    const status =
-      await callAppsScript<AppsScriptSessionStatusResponse>(
-        "getUserSessionStatus",
-        {
-          userId: user.userId,
-        }
-      );
+    const status = await callAppsScript<{
+      success: boolean;
+      active: boolean;
+      sessionVersion?: number;
+    }>("getUserSessionStatus", {
+      userId: user.userId,
+    });
 
     if (
-      !status.success ||
+      status.success !== true ||
       status.active !== true ||
       !Number.isSafeInteger(status.sessionVersion) ||
       status.sessionVersion !== user.sessionVersion
@@ -153,8 +153,6 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
 
     return user;
   } catch (error) {
-    // Không chấp nhận session nếu không xác minh được
-    // trạng thái tài khoản từ Apps Script.
     console.error(
       "Không thể xác minh trạng thái session:",
       error

@@ -1,3 +1,5 @@
+
+import { createHash } from "node:crypto";
 import { connection, NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { callAppsScript } from "@/lib/app-script";
@@ -21,6 +23,13 @@ type LookupResult = {
   };
 };
 
+type RateLimitResult = {
+  success: boolean;
+  allowed: boolean;
+  remaining?: number;
+  retryAfterSeconds?: number;
+};
+
 export async function POST(request: Request) {
   await connection();
 
@@ -31,7 +40,10 @@ export async function POST(request: Request) {
       body = await request.json();
     } catch {
       return NextResponse.json(
-        { success: false, message: "Dữ liệu gửi lên không hợp lệ." },
+        {
+          success: false,
+          message: "Dữ liệu gửi lên không hợp lệ.",
+        },
         { status: 400 }
       );
     }
@@ -42,7 +54,10 @@ export async function POST(request: Request) {
       Array.isArray(body)
     ) {
       return NextResponse.json(
-        { success: false, message: "Dữ liệu tra cứu không hợp lệ." },
+        {
+          success: false,
+          message: "Dữ liệu tra cứu không hợp lệ.",
+        },
         { status: 400 }
       );
     }
@@ -56,18 +71,106 @@ export async function POST(request: Request) {
 
     if (!feedbackId) {
       return NextResponse.json(
-        { success: false, message: "Vui lòng nhập FeedbackID." },
+        {
+          success: false,
+          message: "Vui lòng nhập FeedbackID.",
+        },
         { status: 400 }
       );
     }
 
     if (feedbackId.length > 200) {
       return NextResponse.json(
-        { success: false, message: "FeedbackID không hợp lệ." },
+        {
+          success: false,
+          message: "FeedbackID không hợp lệ.",
+        },
         { status: 400 }
       );
     }
 
+    // Lấy IP từ header do nền tảng triển khai cung cấp.
+    const realIp = request.headers
+      .get("x-real-ip")
+      ?.trim();
+
+    const forwardedIp = request.headers
+      .get("x-forwarded-for")
+      ?.split(",")[0]
+      ?.trim();
+
+    const clientIp = realIp || forwardedIp || "";
+
+    // Không dùng chung một nhóm giới hạn cho tất cả
+    // người dùng khi không xác định được IP.
+    if (!clientIp) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Không thể xác định nguồn tra cứu.",
+        },
+        { status: 503 }
+      );
+    }
+
+    // Chỉ gửi mã băm IP sang Apps Script.
+    const clientKey = createHash("sha256")
+      .update(clientIp)
+      .digest("hex");
+
+    // Kiểm tra giới hạn tra cứu.
+    let rateLimit: RateLimitResult;
+
+    try {
+      rateLimit = await callAppsScript<RateLimitResult>(
+        "consumeFeedbackLookupRateLimit",
+        { clientKey }
+      );
+    } catch (error) {
+      console.error("Feedback lookup rate limit failed:", error);
+
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Hệ thống chưa thể kiểm tra giới hạn tra cứu.",
+        },
+        { status: 503 }
+      );
+    }
+
+    if (!rateLimit.success) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Không thể kiểm tra giới hạn tra cứu.",
+        },
+        { status: 503 }
+      );
+    }
+
+    if (!rateLimit.allowed) {
+      const retryAfter = Math.max(
+        1,
+        rateLimit.retryAfterSeconds || 600
+      );
+
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            "Bạn đã tra cứu quá nhiều lần. Vui lòng thử lại sau.",
+          retryAfterSeconds: retryAfter,
+        },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(retryAfter),
+          },
+        }
+      );
+    }
+
+    // Tiến hành tra cứu khi còn lượt.
     const result = await callAppsScript<LookupResult>(
       "getFeedbackById",
       { feedbackId }

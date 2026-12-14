@@ -1,4 +1,5 @@
 
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { callAppsScript } from "@/lib/app-script";
 
@@ -10,51 +11,140 @@ type CreateFeedbackResult = {
   createdAt?: string;
 };
 
+type FeedbackRateLimitResult = {
+  success: boolean;
+  allowed: boolean;
+  remaining?: number;
+  retryAfterSeconds?: number;
+};
+
 export async function POST(request: NextRequest) {
+  // 1. Đọc và kiểm tra dữ liệu JSON
+  let body: unknown;
+
   try {
-    const body = await request.json();
+    body = await request.json();
+  } catch {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Dữ liệu gửi lên không hợp lệ.",
+      },
+      { status: 400 }
+    );
+  }
 
-    const mailboxId =
-      typeof body.mailboxId === "string"
-        ? body.mailboxId.trim()
-        : "";
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body)
+  ) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Dữ liệu gửi lên không hợp lệ.",
+      },
+      { status: 400 }
+    );
+  }
 
-    const content =
-      typeof body.content === "string"
-        ? body.content.trim()
-        : "";
+  const data = body as Record<string, unknown>;
 
-    if (!mailboxId) {
-      return NextResponse.json(
-        { success: false, message: "Thiếu mã hộp thư." },
-        { status: 400 }
+  const mailboxId =
+    typeof data.mailboxId === "string"
+      ? data.mailboxId.trim()
+      : "";
+
+  const content =
+    typeof data.content === "string"
+      ? data.content.trim()
+      : "";
+
+  if (!mailboxId) {
+    return NextResponse.json(
+      { success: false, message: "Thiếu mã hộp thư." },
+      { status: 400 }
+    );
+  }
+
+  if (!content) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Vui lòng nhập nội dung góp ý.",
+      },
+      { status: 400 }
+    );
+  }
+
+  if (mailboxId.length > 100) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Mã hộp thư không hợp lệ.",
+      },
+      { status: 400 }
+    );
+  }
+
+  if (content.length > 5000) {
+    return NextResponse.json(
+      {
+        success: false,
+        message: "Nội dung góp ý không được vượt quá 5000 ký tự.",
+      },
+      { status: 400 }
+    );
+  }
+
+  try {
+    // 2. Lấy IP từ request headers
+    const clientIp =
+      request.headers.get("x-real-ip")?.trim() ||
+      request.headers
+        .get("x-forwarded-for")
+        ?.split(",")[0]
+        .trim() ||
+      "unknown";
+
+    // Không gửi IP thật đến Apps Script.
+    // Chỉ gửi mã SHA-256 của IP.
+    const clientKey = createHash("sha256")
+      .update(clientIp)
+      .digest("hex");
+
+    // 3. Kiểm tra giới hạn gửi góp ý
+    const rateLimit =
+      await callAppsScript<FeedbackRateLimitResult>(
+        "consumeFeedbackRateLimit",
+        { clientKey }
       );
+
+    if (!rateLimit.success) {
+      throw new Error("Feedback rate limit check failed.");
     }
 
-    if (!content) {
-      return NextResponse.json(
-        { success: false, message: "Vui lòng nhập nội dung góp ý." },
-        { status: 400 }
-      );
-    }
+    if (!rateLimit.allowed) {
+      const retryAfter =
+        rateLimit.retryAfterSeconds || 600;
 
-    if (mailboxId.length > 100) {
-      return NextResponse.json(
-        { success: false, message: "Mã hộp thư không hợp lệ." },
-        { status: 400 }
-      );
-    }
-
-    if (content.length > 5000) {
       return NextResponse.json(
         {
           success: false,
-          message: "Nội dung góp ý không được vượt quá 5000 ký tự.",
+          message:
+            "Bạn đã gửi quá nhiều góp ý. Vui lòng thử lại sau.",
+          retryAfterSeconds: retryAfter,
         },
-        { status: 400 }
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(retryAfter),
+          },
+        }
       );
     }
 
+    // 4. Nếu còn lượt, tiến hành tạo góp ý
     const result = await callAppsScript<CreateFeedbackResult>(
       "createFeedback",
       {
@@ -74,12 +164,15 @@ export async function POST(request: NextRequest) {
     }
 
     if (!result.feedbackId) {
-      console.error("Apps Script did not return a FeedbackID.");
+      console.error(
+        "Apps Script did not return a FeedbackID."
+      );
 
       return NextResponse.json(
         {
           success: false,
-          message: "Không nhận được FeedbackID. Vui lòng liên hệ quản trị viên.",
+          message:
+            "Không nhận được FeedbackID. Vui lòng liên hệ quản trị viên.",
         },
         { status: 502 }
       );
@@ -98,9 +191,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        message: "Hệ thống chưa thể tiếp nhận góp ý. Vui lòng thử lại.",
+        message:
+          "Hệ thống chưa thể tiếp nhận góp ý. Vui lòng thử lại.",
       },
-      { status: 502 }
+      { status: 503 }
     );
   }
 }
