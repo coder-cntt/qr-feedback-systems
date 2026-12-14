@@ -206,8 +206,8 @@ export default function AdminUsersManager() {
         </div>
       )}
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
-        <h3 className="font-semibold text-slate-900">
+      <section className="admin-panel p-5">
+        <h3 className="font-bold text-[#35451A]">
           Tạo tài khoản STAFF
         </h3>
 
@@ -265,7 +265,7 @@ export default function AdminUsersManager() {
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-lg bg-primary px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50"
+              className="admin-btn-primary"
             >
               {submitting ? "Đang xử lý..." : "Tạo tài khoản"}
             </button>
@@ -273,7 +273,7 @@ export default function AdminUsersManager() {
         </form>
       </section>
 
-      <section className="rounded-xl border border-slate-200 bg-white p-5">
+      <section className="admin-panel p-5">
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-semibold text-slate-900">
             Danh sách tài khoản
@@ -283,7 +283,7 @@ export default function AdminUsersManager() {
             type="button"
             onClick={() => void loadUsers()}
             disabled={loading}
-            className="text-sm font-medium text-primary hover:underline"
+            className="admin-btn-secondary"
           >
             Làm mới
           </button>
@@ -300,7 +300,7 @@ export default function AdminUsersManager() {
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[650px] text-left text-sm">
-              <thead className="border-b bg-slate-50 text-slate-600">
+              <thead className="admin-tabel-head">
                 <tr>
                   <th className="px-3 py-3">Tài khoản</th>
                   <th className="px-3 py-3">Họ và tên</th>
@@ -312,7 +312,7 @@ export default function AdminUsersManager() {
 
               <tbody className="divide-y divide-slate-100">
                 {users.map((user) => (
-                  <tr key={user.userId}>
+                  <tr key={user.userId} className="admin-table-row">
                     <td className="px-3 py-3 font-medium">
                       {user.username}
                     </td>
@@ -346,7 +346,7 @@ export default function AdminUsersManager() {
                             setNewPassword("");
                             setError("");
                           }}
-                          className="font-medium text-blue-700 hover:underline"
+                          className="inline-flex min-h-9 items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
                         >
                           Đặt lại mật khẩu
                         </button>
@@ -355,7 +355,7 @@ export default function AdminUsersManager() {
                           type="button"
                           disabled={submitting}
                           onClick={() => void handleToggleStatus(user)}
-                          className="font-medium text-red-700 hover:underline disabled:opacity-50"
+                          className="inline-flex min-h-9 items-center rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
                         >
                           {user.status === "ACTIVE" ? "Khóa" : "Mở khóa"}
                         </button>
@@ -370,7 +370,7 @@ export default function AdminUsersManager() {
       </section>
 
       {selectedUser && (
-        <section className="rounded-xl border border-blue-200 bg-blue-50 p-5">
+        <section className="rounded-2xl border border-blue-200 bg-blue-50 p-5 shadow-sm">
           <h3 className="font-semibold text-slate-900">
             Đặt lại mật khẩu: {selectedUser.username}
           </h3>

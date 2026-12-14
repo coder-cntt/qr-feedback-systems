@@ -59,16 +59,19 @@ const STATUS_LABELS: Record<string, string> = {
 function statusClass(status: string) {
   switch (status) {
     case "RESOLVED":
-      return "bg-green-50 text-green-700";
+      return "border border-emerald-200 bg-emerald-50 text-emerald-700";
 
     case "IN_PROGRESS":
-      return "bg-blue-50 text-blue-700";
+      return "border border-blue-200 bg-blue-50 text-blue-700";
 
     case "REJECTED":
-      return "bg-red-50 text-red-700";
+      return "border border-red-200 bg-red-50 text-red-700";
+
+    case "RECEIVED":
+      return "border border-indigo-200 bg-indigo-50 text-indigo-700";
 
     default:
-      return "bg-amber-50 text-amber-700";
+      return "border border-amber-200 bg-amber-50 text-amber-800";
   }
 }
 

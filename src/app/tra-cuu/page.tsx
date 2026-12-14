@@ -98,9 +98,9 @@ export default function LookupPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-12 md:py-20">
+    <div className="public-page">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
-        <h1 className="text-3xl font-bold text-slate-900">
+        <h1 className="text-3xl font-extrabold tracking-tight text-[#35451A]">
           Tra cứu ý kiến
         </h1>
 
@@ -125,7 +125,7 @@ export default function LookupPage() {
               onChange={(event) => setFeedbackId(event.target.value)}
               maxLength={200}
               placeholder="Nhập mã tra cứu của bạn"
-              className="w-full rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-primary focus:ring-2 focus:ring-primary/10"
+              className="public-input"
             />
           </div>
 
@@ -138,7 +138,7 @@ export default function LookupPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
+            className="public-btn-primary"
           >
             {loading ? "Đang tra cứu..." : "Tra cứu"}
           </button>
@@ -147,8 +147,8 @@ export default function LookupPage() {
 
       {feedback && (
         <div className="mt-8 space-y-6">
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <section className="public-panel">
+            <div className="public-panel-heading">
               <h2 className="text-xl font-bold text-slate-900">
                 Thông tin góp ý
               </h2>
@@ -158,37 +158,40 @@ export default function LookupPage() {
               </span>
             </div>
 
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <div>
-                <p className="text-sm text-slate-500">Mã góp ý</p>
-                <p className="mt-1 break-all font-medium text-slate-900">
-                  {feedback.feedbackId}
-                </p>
-              </div>
+            <div className='p-6'>
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <p className="text-sm text-slate-500">Mã góp ý</p>
+                  <p className="mt-1 break-all font-medium text-slate-900">
+                    {feedback.feedbackId}
+                  </p>
+                </div>
 
-              <div>
-                <p className="text-sm text-slate-500">Mã hòm thư</p>
-                <p className="mt-1 font-medium text-slate-900">
-                  {feedback.mailboxId}
-                </p>
-              </div>
+                <div>
+                  <p className="text-sm text-slate-500">Mã hòm thư</p>
+                  <p className="mt-1 font-medium text-slate-900">
+                    {feedback.mailboxId}
+                  </p>
+                </div>
 
-              <div>
-                <p className="text-sm text-slate-500">Ngày gửi</p>
-                <p className="mt-1 font-medium text-slate-900">
-                  {formatDate(feedback.createdAt)}
-                </p>
-              </div>
+                <div>
+                  <p className="text-sm text-slate-500">Ngày gửi</p>
+                  <p className="mt-1 font-medium text-slate-900">
+                    {formatDate(feedback.createdAt)}
+                  </p>
+                </div>
 
-              <div>
-                <p className="text-sm text-slate-500">Cập nhật gần nhất</p>
-                <p className="mt-1 font-medium text-slate-900">
-                  {formatDate(feedback.updatedAt)}
-                </p>
+                <div>
+                  <p className="text-sm text-slate-500">Cập nhật gần nhất</p>
+                  <p className="mt-1 font-medium text-slate-900">
+                    {formatDate(feedback.updatedAt)}
+                  </p>
+                </div>
               </div>
             </div>
+            
 
-            <div className="mt-6 border-t border-slate-100 pt-5">
+            <div className="public-feedback-content mt-5 whitespace-pre-wrap leading-8">
               <p className="text-sm font-medium text-slate-500">
                 Nội dung góp ý
               </p>
@@ -199,10 +202,12 @@ export default function LookupPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-xl font-bold text-slate-900">
-              Phản hồi từ đơn vị tiếp nhận
-            </h2>
+          <section className="public-panel">
+            <div className="public-panel-heading">
+              <h2 className="text-xl font-extrabold text-emerald-900">
+                Phản hồi từ đơn vị tiếp nhận
+              </h2>
+            </div>
 
             {feedback.responses.length === 0 ? (
               <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
@@ -213,7 +218,7 @@ export default function LookupPage() {
                 {feedback.responses.map((response) => (
                   <div
                     key={response.responseId}
-                    className="rounded-xl border border-primary-light bg-primary-light/30 p-4"
+                    className="public-response-content"
                   >
                     <p className="whitespace-pre-wrap leading-7 text-slate-800">
                       {response.content}

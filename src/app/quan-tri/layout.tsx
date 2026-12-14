@@ -1,10 +1,17 @@
 
+import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
-
+import AdminNavigation from "@/components/admin-navigation";
 import { getCurrentUser } from "@/lib/auth";
 import LogoutButton from "@/components/logout-button";
+
+export const metadata: Metadata = {
+  title: {
+    absolute: "Quản trị - Hệ thống tiếp nhận ý kiến đóng góp",
+  },
+};
 
 export const instant = false;
 
@@ -38,9 +45,9 @@ export default async function AdminLayout({
   }
 
   return (
-    <div className="min-h-[70vh] bg-slate-50">
+    <div className="min-h-[70vh] bg-[#F5F6EF]">
       <div className="mx-auto max-w-7xl px-4 py-5 sm:px-5 sm:py-8">
-        <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-[#DCE4C8] bg-gradient-to-r from-[#F4F7EB] to-white p-5 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold text-slate-900">
               Khu vực quản trị
@@ -65,22 +72,8 @@ export default async function AdminLayout({
           <LogoutButton />
         </div>
 
-        <div className="grid gap-6 md:grid-cols-[240px_1fr] md:gap-8">
-          <aside className="h-fit rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
-            <nav className="flex gap-2 overflow-x-auto md:flex-col">
-              {adminLinks
-              .filter((link) => !link.adminOnly || user.role === "ADMIN")
-              .map((link) => (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className="shrink-0 rounded-lg px-4 py-3 text-sm font-medium text-slate-700 transition hover:bg-primary-light hover:text-primary-dark"
-                >
-                  {link.label}
-                </Link>
-              ))}
-            </nav>
-          </aside>
+        <div className="grid items-start gap-6 md:grid-cols-[240px_minmax(0,1fr)] md:gap-8">
+          <AdminNavigation isAdmin={user.role === "ADMIN"} />
 
           <section className="min-w-0">
             {children}

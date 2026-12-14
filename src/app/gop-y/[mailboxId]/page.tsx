@@ -40,13 +40,13 @@ export default async function FeedbackPage({
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-16">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+    <div className="public-page">
+      <div className="public-panel p-6 sm:p-8">
         <p className="text-sm font-semibold uppercase tracking-wider text-primary">
           Gửi ý kiến đóng góp
         </p>
 
-        <h1 className="mt-3 text-3xl font-bold text-slate-900">
+        <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-[#35451A]">
           Chúng tôi muốn lắng nghe bạn
         </h1>
 
@@ -56,7 +56,7 @@ export default async function FeedbackPage({
         </p>
 
         {!mailbox ? (
-          <div className="mt-8 rounded-lg border border-red-200 bg-red-50 p-5">
+          <div className="mt-8 space-y-4 rounded-2xl border border-[#DCE4C8] bg-[#F5F7EF] p-5">
             <h2 className="font-semibold text-red-700">
               Hòm thư không khả dụng
             </h2>
@@ -74,7 +74,7 @@ export default async function FeedbackPage({
                   Tên hòm thư
                 </p>
 
-                <p className="mt-1 text-lg font-bold text-slate-900">
+                <p className="mt-1 text-lg font-bold text-[#35451A]">
                   {mailbox.name}
                 </p>
               </div>
@@ -84,7 +84,7 @@ export default async function FeedbackPage({
                   Địa điểm
                 </p>
 
-                <p className="mt-1 font-semibold text-primary-dark">
+                <p className="mt-1 font-semibold text-[#64752F]">
                   {mailbox.location}
                 </p>
               </div>

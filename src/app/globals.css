@@ -56,3 +56,98 @@ a {
   --color-primary-light: var(--primary-light);
   --color-accent: var(--accent);
 }
+
+
+@layer components {
+  .admin-page {
+    @apply space-y-6;
+  }
+
+  .admin-heading {
+    @apply rounded-2xl border border-[#DCE4C8] bg-gradient-to-r from-[#F4F7EB] to-white p-5;
+  }
+
+  .admin-heading h2 {
+    @apply text-xl font-extrabold tracking-tight text-[#26320F];
+  }
+
+  .admin-panel {
+    @apply overflow-hidden rounded-2xl border border-[#DCE4C8] bg-white shadow-sm;
+  }
+
+  .admin-panel-heading {
+    @apply border-b border-[#E5EBD8] bg-[#F5F7EF] px-5 py-4;
+  }
+
+  .admin-panel-title {
+    @apply text-base font-extrabold text-[#35451A];
+  }
+
+  .admin-stat-card {
+    @apply rounded-2xl border border-[#DCE4C8] bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md;
+  }
+
+  .admin-input {
+    @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#82964B] focus:ring-2 focus:ring-[#82964B]/20;
+  }
+
+  .admin-btn-primary {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#35451A] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#26320F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#82964B] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .admin-btn-secondary {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#DCE4C8] bg-[#F5F7EF] px-4 py-2.5 text-sm font-semibold text-[#536329] transition hover:bg-[#E8EED9] disabled:opacity-50;
+  }
+
+  .admin-btn-info {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100;
+  }
+
+  .admin-btn-warning {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm font-semibold text-amber-800 transition hover:bg-amber-100;
+  }
+
+  .admin-btn-success {
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition hover:bg-emerald-100;
+  }
+
+  .admin-table-head {
+    @apply border-b border-[#DCE4C8] bg-[#F5F7EF] text-[#35451A];
+  }
+
+  .admin-table-row {
+    @apply border-b border-slate-100 transition hover:bg-[#F7F9F2];
+  }
+
+  /* =========================================
+     GIAO DIỆN CÔNG KHAI
+  ========================================= */
+
+  .public-page {
+    @apply mx-auto max-w-4xl px-5 py-10 sm:py-14;
+  }
+
+  .public-panel {
+    @apply overflow-hidden rounded-2xl border border-[#DCE4C8] bg-white shadow-sm;
+  }
+
+  .public-panel-heading {
+    @apply border-b border-[#E5EBD8] bg-[#F5F7EF] px-5 py-4 sm:px-6;
+  }
+
+  .public-feedback-content {
+    @apply rounded-xl border border-blue-200 border-l-4 border-l-blue-500 bg-blue-50 p-5 text-slate-800;
+  }
+
+  .public-response-content {
+    @apply rounded-xl border border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50 p-5 text-slate-800;
+  }
+
+  .public-input {
+    @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#82964B] focus:ring-2 focus:ring-[#82964B]/20;
+  }
+
+  .public-btn-primary {
+    @apply inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#35451A] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#26320F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#82964B] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+}

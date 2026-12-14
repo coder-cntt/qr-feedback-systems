@@ -284,7 +284,7 @@ export default function MailboxManagementPage() {
         logoImage.onerror = () => reject(
           new Error("Không thể tải logo Sư đoàn 330.")
         );
-        logoImage.src = "/branding/logo-su-doan-330.png";
+        logoImage.src = "/branding/logo-su-doan-330.png";       
       });
 
       // Ghép QR và logo bằng Canvas
@@ -540,15 +540,15 @@ export default function MailboxManagementPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 font-sans">
       {/* Tiêu đề */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">
+          <h2 className="font-sans text-2xl font-extrabold tracking-tight text-[#384016]">
             Quản lý hòm thư QR
           </h2>
 
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-2 text-sm leading-6 text-slate-500">
             Quản lý địa điểm tiếp nhận góp ý và mã QR tương ứng.
           </p>
         </div>
@@ -556,7 +556,7 @@ export default function MailboxManagementPage() {
         <button
           type="button"
           onClick={openCreateForm}
-          className="rounded-lg bg-primary px-5 py-3 text-sm font-semibold text-white transition hover:bg-primary-dark"
+          className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#4B5320] px-5 py-3 text-sm font-bold text-white shadow-md transition hover:bg-[#384016] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A52] focus-visible:ring-offset-2"
         >
           + Tạo hòm thư mới
         </button>
@@ -581,56 +581,70 @@ export default function MailboxManagementPage() {
 
       {/* Thống kê */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {[
-          {
-            label: "Tổng hòm thư",
-            value: mailboxes.length,
-            color: "text-slate-900",
-          },
-          {
-            label: "Đang hoạt động",
-            value: activeCount,
-            color: "text-green-600",
-          },
-          {
-            label: "Ngừng hoạt động",
-            value: inactiveCount,
-            color: "text-slate-500",
-          },
-          {
-            label: "Tổng lượt góp ý",
-            value: totalFeedbacks,
-            color: "text-primary",
-          },
-        ].map((item) => (
-          <div
-            key={item.label}
-            className="rounded-xl border border-slate-200 bg-white p-5"
-          >
-            <p className="text-sm font-medium text-slate-500">
-              {item.label}
-            </p>
+      {[
+        {
+          label: "Tổng hòm thư",
+          value: mailboxes.length,
+          icon: "▤",
+          color: "border-slate-200 bg-slate-50 text-slate-800",
+          iconColor: "bg-slate-200 text-slate-700",
+        },
+        {
+          label: "Đang hoạt động",
+          value: activeCount,
+          icon: "✓",
+          color: "border-emerald-200 bg-emerald-50 text-emerald-800",
+          iconColor: "bg-emerald-100 text-emerald-700",
+        },
+        {
+          label: "Ngừng hoạt động",
+          value: inactiveCount,
+          icon: "Ⅱ",
+          color: "border-amber-200 bg-amber-50 text-amber-800",
+          iconColor: "bg-amber-100 text-amber-700",
+        },
+        {
+          label: "Tổng lượt góp ý",
+          value: totalFeedbacks,
+          icon: "✉",
+          color: "border-[#DCE4C8] bg-[#F3F5E9] text-[#4B5320]",
+          iconColor: "bg-[#E3E9CC] text-[#4B5320]",
+        },
+      ].map((item) => (
+        <div
+          key={item.label}
+          className={`min-h-[112px] rounded-2xl border p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md sm:p-5 ${item.color}`}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-semibold">{item.label}</p>
 
-            <p className={`mt-3 text-3xl font-bold ${item.color}`}>
-              {formatNumber(item.value)}
-            </p>
+            <span
+              className={`flex h-10 w-10 items-center justify-center rounded-xl text-lg font-bold ${item.iconColor}`}
+            >
+              {item.icon}
+            </span>
           </div>
-        ))}
-      </section>
+
+          <p className="mt-2 text-2xl font-extrabold tabular-nums sm:text-3xl">
+            {formatNumber(item.value)}
+          </p>
+        </div>
+      ))}
+    </section>
 
       {/* Tìm kiếm và lọc */}
-      <section className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:flex-row">
+      <section className="flex flex-col gap-3 rounded-2xl border border-[#DCE4C8] bg-white p-4 shadow-sm sm:flex-row sm:items-center">
         <input
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Tìm theo tên, mã hoặc địa điểm..."
-          className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#7A8740] focus:bg-white focus:ring-2 focus:ring-[#7A8740]/20"
         />
 
         <select
           value={filterStatus}
           onChange={(event) => setFilterStatus(event.target.value)}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary"
+          className="min-h-11 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 outline-none transition focus:border-[#7A8740] focus:ring-2 focus:ring-[#7A8740]/20"
         >
           <option value="ALL">Tất cả trạng thái</option>
           <option value="ACTIVE">Đang hoạt động</option>
@@ -641,9 +655,9 @@ export default function MailboxManagementPage() {
           type="button"
           onClick={() => void loadMailboxes()}
           disabled={loading}
-          className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#DCE4C8] bg-[#F3F5E9] px-5 py-2.5 text-sm font-bold text-[#4B5320] transition hover:bg-[#E7EBCF] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          Làm mới
+          ↻ Làm mới
         </button>
       </section>
 
@@ -676,13 +690,13 @@ export default function MailboxManagementPage() {
             return (
               <article
                 key={mailbox.mailboxId}
-                className="overflow-hidden rounded-xl border border-slate-200 bg-white"
+                className="overflow-hidden rounded-2xl border border-[#DCE4C8] bg-white shadow-sm transition duration-200 hover:border-[#AAB785] hover:shadow-lg"
               >
-                <div className="grid gap-5 p-5 lg:grid-cols-[1fr_190px]">
+                <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_210px] lg:gap-8">
                   {/* Thông tin */}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-lg font-bold text-slate-900">
+                      <h3 className="text-lg font-extrabold tracking-tight text-[#384016]">
                         {mailbox.name}
                       </h3>
 
@@ -695,11 +709,11 @@ export default function MailboxManagementPage() {
                       </span>
                     </div>
 
-                    <p className="mt-2 break-all text-xs font-medium text-slate-500">
+                    <p className="mt-2 inline-flex rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
                       Mã: {mailbox.mailboxId}
                     </p>
 
-                    <p className="mt-3 text-sm text-slate-700">
+                    <p className="mt-3 flex flex-wrap items-center gap-1 text-sm text-slate-700">
                       <span className="font-semibold">Địa điểm:</span>{" "}
                       {mailbox.location || "Chưa cập nhật"}
                     </p>
@@ -712,26 +726,40 @@ export default function MailboxManagementPage() {
 
                     {/* Thống kê góp ý */}
                     <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
-                      <div className="rounded-lg bg-slate-50 p-3">
-                        <p className="text-xs text-slate-500">Tổng góp ý</p>
-                        <p className="mt-1 text-xl font-bold text-slate-900">
+                      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                        <p className="text-xs font-semibold text-slate-500">
+                          Tổng góp ý
+                        </p>
+                        <p className="mt-2 text-2xl font-extrabold text-slate-800">
                           {formatNumber(stats.total)}
                         </p>
                       </div>
 
-                      {Object.entries(STATUS_LABELS).map(([key, label]) => (
-                        <div
-                          key={key}
-                          className="rounded-lg bg-slate-50 p-3"
-                        >
-                          <p className="text-xs text-slate-500">{label}</p>
-                          <p className="mt-1 text-lg font-semibold text-slate-800">
-                            {formatNumber(
-                              stats[key as keyof MailboxStats] as number
-                            )}
-                          </p>
-                        </div>
-                      ))}
+                      {Object.entries(STATUS_LABELS).map(([key, label]) => {
+                        const styles: Record<string, string> = {
+                          NEW: "border-blue-200 bg-blue-50 text-blue-700",
+                          RECEIVED: "border-cyan-200 bg-cyan-50 text-cyan-700",
+                          IN_PROGRESS: "border-amber-200 bg-amber-50 text-amber-700",
+                          RESOLVED: "border-emerald-200 bg-emerald-50 text-emerald-700",
+                          REJECTED: "border-rose-200 bg-rose-50 text-rose-700",
+                        };
+
+                        return (
+                          <div
+                            key={key}
+                            className={`rounded-xl border p-3 ${styles[key] || "border-slate-200 bg-slate-50 text-slate-700"}`}
+                          >
+                            <p className="text-xs font-semibold opacity-80">
+                              {label}
+                            </p>
+                            <p className="mt-2 text-xl font-extrabold">
+                              {formatNumber(
+                                stats[key as keyof MailboxStats] as number
+                              )}
+                            </p>
+                          </div>
+                        );
+                      })}
                     </div>
 
                     {/* Đường dẫn */}
@@ -746,43 +774,43 @@ export default function MailboxManagementPage() {
                     </div>
   
                     {/* Thao tác */}
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                    <div className="mt-5 flex flex-wrap items-center gap-2.5">
                       <button
                         type="button"
                         onClick={() => void handleCopyUrl(mailbox.mailboxId)}
-                        className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:border-blue-300 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-bold text-blue-700 transition hover:border-blue-300 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
                       >
                         <span aria-hidden="true">⧉</span>
-                        Sao chép đường dẫn
+                        <span>Sao chép đường dẫn</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => openEditForm(mailbox)}
-                        className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 ${
+                        className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 ${
                           isEditing
                             ? "border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 focus-visible:ring-slate-300"
                             : "border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300 hover:bg-amber-100 focus-visible:ring-amber-300"
                         }`}
                       >
                         <span aria-hidden="true">✎</span>
-                        {isEditing ? "Đóng chỉnh sửa" : "Chỉnh sửa"}
+                        <span>{isEditing ? "Đóng chỉnh sửa" : "Chỉnh sửa"}</span>
                       </button>
 
                       <a
                         href={mailboxUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition hover:border-emerald-300 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+                        className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-bold text-emerald-700 transition hover:border-emerald-300 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
                       >
                         <span aria-hidden="true">↗</span>
-                        Mở trang góp ý
+                        <span>Mở trang góp ý</span>
                       </a>
                     </div>
                   </div>
 
                   {/* QR Code */}
-                  <div className="flex flex-col items-center justify-center rounded-xl border border-slate-100 bg-slate-50 p-4">
+                  <div className="flex flex-col items-center justify-start rounded-2xl border border-[#DCE4C8] bg-[#F7F8F1] p-5">
                     <p className="mb-3 text-sm font-semibold text-slate-700">
                       Mã QR hòm thư
                     </p>

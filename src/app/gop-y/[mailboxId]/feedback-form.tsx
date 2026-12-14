@@ -85,20 +85,22 @@ export default function FeedbackForm({
 
   if (result?.success && result.feedbackId) {
     return (
-      <div className="mt-8 rounded-xl border border-primary-light bg-primary-light p-6">
-        <h2 className="text-xl font-bold text-primary-dark">
-          Gửi góp ý thành công!
-        </h2>
+      <div className="p-4 mt-8 overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-sm">
+        <div className="border-b border-emerald-100 bg-emerald-50 p-5 ">
+          <h2 className="text-xl font-extrabold text-emerald-900">
+            Gửi góp ý thành công!
+          </h2>
 
-        <p className="mt-2 text-sm text-primary-dark">
-          Hệ thống đã tiếp nhận ý kiến của bạn.
-          Hãy lưu lại FeedbackID bên dưới để kiểm tra
-          trạng thái xử lý và phản hồi sau này.
-        </p>
+          <p className="mt-2 text-sm leading-6 text-emerald-800">
+            Hệ thống đã tiếp nhận ý kiến của bạn.
+            Hãy lưu lại mã góp ý bên dưới để kiểm tra
+            trạng thái xử lý và phản hồi sau này.
+          </p>
+        </div>
 
         <div className="mt-5 rounded-lg border border-primary-light bg-white p-4">
           <p className="text-sm text-slate-500">
-            FeedbackID của bạn
+            Mã tra cứu góp ý của bạn
           </p>
 
           <p className="mt-2 break-all font-mono text-lg font-bold text-slate-900">
@@ -110,7 +112,7 @@ export default function FeedbackForm({
             onClick={copyFeedbackId}
             className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark"
           >
-            Sao chép FeedbackID
+            Sao chép mã
           </button>
         </div>
 
@@ -139,7 +141,7 @@ export default function FeedbackForm({
           value={content}
           onChange={(event) => setContent(event.target.value)}
           placeholder="Nhập nội dung góp ý của bạn..."
-          className="w-full resize-y rounded-lg border border-slate-300 px-4 py-3 outline-none focus:border-primary"
+          className="public-input min-h-40 resize-y leading-7"
         />
 
         <p className="mt-1 text-right text-xs text-slate-500">
@@ -161,7 +163,7 @@ export default function FeedbackForm({
       <button
         type="submit"
         disabled={loading}
-        className="w-full rounded-lg bg-primary px-6 py-3 font-semibold text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
+        className="public-btn-primary"
       >
         {loading ? "Đang gửi góp ý..." : "Gửi góp ý"}
       </button>
