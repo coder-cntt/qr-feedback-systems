@@ -9,7 +9,8 @@ import LogoutButton from "@/components/logout-button";
 
 export const metadata: Metadata = {
   title: {
-    absolute: "Quản trị - Hệ thống tiếp nhận ý kiến đóng góp",
+    default: "Quản trị",
+    template: "%s | Hệ thống tiếp nhận ý kiến đóng góp",
   },
 };
 

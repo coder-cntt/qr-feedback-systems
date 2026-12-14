@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { callAppsScript } from "@/lib/app-script";
+import type { Metadata } from "next";
 
+export const metadata: Metadata = {
+  title: "Tổng quan hệ thống",
+};
 export const instant = false;
 
 type FeedbackItem = {
