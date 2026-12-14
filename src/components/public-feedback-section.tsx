@@ -349,8 +349,7 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
           </div>
         )}
 
-        {/* Danh sách thẻ */}
-        
+        {/* Danh sách thẻ */}      
         {/* Chú giải màu sắc */}
         {!loading && !error && items.length > 0 && (
           <>
@@ -387,60 +386,62 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
                   </div>
 
                   {/* Nội dung góp ý */}
-                  <div className="px-5 pt-5 sm:px-6">
-                    <div className="mt-4 flex-1">
-                      <div className="rounded-xl border-l-4 border-blue-500 bg-blue-50 p-4 sm:p-5">
-                        <p className="whitespace-pre-wrap break-words text-base font-semibold leading-7 text-slate-900 sm:text-lg">
-                          {item.content}
-                        </p>
+                  <div className="px-4 pb-4 pt-3 sm:px-5 sm:pb-5">
+                    <div className="rounded-xl border border-blue-200 border-l-4 border-l-blue-500 bg-blue-50/80 p-4 sm:p-5">
+                      <p className="whitespace-pre-wrap break-words text-base font-semibold leading-7 text-slate-900 sm:text-lg">
+                        {item.content}
+                      </p>
 
-                        <div className="mt-3 flex items-center justify-end gap-2 border-t border-blue-100 pt-3">
-                          <span className="text-xs font-medium text-blue-700">
-                              Gửi lúc:
-                          </span>
-
-                          <time className="text-xs font-semibold text-blue-900">
-                            {formatDateTime(item.createdAt)}
-                          </time>
-                        </div>
+                      <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t border-blue-200/70 pt-3">
+                        <span className="text-xs font-medium text-blue-700">
+                          Gửi lúc:
+                        </span>
+                        <time className="text-xs font-semibold text-blue-900">
+                          {formatDateTime(item.createdAt)}
+                        </time>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Phản hồi từ đơn vị */}
-                  {((item.responses && item.responses.length > 0) ||
-                    item.responseContent) && (
-                    <div className="space-y-3 px-5 pb-5 pt-4 sm:px-6 sm:pb-6">
-                      {item.responses && item.responses.length > 0 ? (
-                        item.responses.map((response) => (
+                    {/* Phản hồi từ đơn vị */}
+                    {item.responses && item.responses.length > 0 ? (
+                      <div className="mt-3 space-y-3">
+                        {item.responses.map((response) => (
                           <div
                             key={response.responseId}
-                            className="rounded-xl border-l-4 border-emerald-500 bg-emerald-50 p-4 sm:p-5"
+                            className="rounded-xl border border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50/80 p-4 sm:p-5"
                           >
                             <p className="whitespace-pre-wrap break-words text-base font-semibold leading-7 text-slate-900 sm:text-lg">
                               {response.content}
                             </p>
 
-                            <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t border-emerald-100 pt-3">
+                            <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t border-emerald-200/70 pt-3">
                               <span className="text-xs font-medium text-emerald-700">
                                 Phản hồi lúc:
                               </span>
-
                               <time className="text-xs font-semibold text-emerald-900">
                                 {formatDateTime(response.createdAt)}
                               </time>
                             </div>
                           </div>
-                        ))
-                      ) : (
-                        <div className="rounded-xl border-l-4 border-emerald-500 bg-emerald-50 p-4 sm:p-5">
-                          <p className="whitespace-pre-wrap break-words text-base font-semibold leading-7 text-slate-900 sm:text-lg">
-                            {item.responseContent}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  )}
+                        ))}
+                      </div>
+                    ) : item.responseContent ? (
+                      <div className="mt-3 rounded-xl border border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50/80 p-4 sm:p-5">
+                        <p className="whitespace-pre-wrap break-words text-base font-semibold leading-7 text-slate-900 sm:text-lg">
+                          {item.responseContent}
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-sm font-bold text-amber-700">
+                          i
+                        </span>
+                        <p className="text-xs font-medium leading-5 text-amber-800 sm:text-sm">
+                          Chưa có phản hồi được công khai cho ý kiến này.
+                        </p>
+                      </div>
+                    )}
+                  </div>
                 </article>
               ))}
             </div>

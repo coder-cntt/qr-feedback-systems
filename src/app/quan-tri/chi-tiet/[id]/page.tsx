@@ -342,31 +342,31 @@ export default function FeedbackDetailPage() {
   return (
     <div className="space-y-6">
       {/* Tiêu đề */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <Link
-            href="/quan-tri/danh-sach"
-            className="text-sm font-medium text-primary-dark hover:underline"
+      <div className="rounded-2xl border border-[#DCE4C8] bg-gradient-to-r from-[#F4F7EB] to-white p-5 sm:p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <Link
+              href="/quan-tri/danh-sach"
+              className="inline-flex items-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-[#536329] shadow-sm transition hover:bg-[#E8EED9]"
+            >
+              ← Quay lại danh sách
+            </Link>
+
+            <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900">
+              Chi tiết góp ý
+            </h2>
+
+            <p className="mt-2 text-sm font-medium text-slate-500">
+              Mã góp ý: <span className="font-bold text-[#536329]">{feedback.feedbackId}</span>
+            </p>
+          </div>
+
+          <span
+            className={`w-fit rounded-xl px-4 py-2 text-sm font-bold shadow-sm ${getStatusStyle(feedback.status)}`}
           >
-            ← Quay lại danh sách
-          </Link>
-
-          <h2 className="mt-3 text-xl font-bold text-slate-900">
-            Chi tiết góp ý
-          </h2>
-
-          <p className="mt-1 text-sm text-slate-500">
-            Mã góp ý: {feedback.feedbackId}
-          </p>
+            {getStatusLabel(feedback.status)}
+          </span>
         </div>
-
-        <span
-          className={`w-fit rounded-full px-3 py-1.5 text-sm font-semibold ${getStatusStyle(
-            feedback.status
-          )}`}
-        >
-          {getStatusLabel(feedback.status)}
-        </span>
       </div>
 
       {/* Thông báo */}
@@ -383,264 +383,284 @@ export default function FeedbackDetailPage() {
       )}
 
       {/* Nội dung góp ý */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-        <h3 className="text-lg font-bold text-slate-900">
-          Nội dung góp ý
-        </h3>
-
-        <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <div>
-            <p className="text-xs text-slate-500">
-              Mã góp ý
-            </p>
-            <p className="mt-1 font-semibold text-slate-800">
-              {feedback.feedbackId}
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs text-slate-500">
-              Mã hòm thư
-            </p>
-            <p className="mt-1 font-semibold text-slate-800">
-              {feedback.mailboxId}
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs text-slate-500">
-              Tên hòm thư
-            </p>
-            <p className="mt-1 font-semibold text-slate-800">
-              {feedback.mailboxName}
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs text-slate-500">
-              Vị trí
-            </p>
-            <p className="mt-1 font-semibold text-slate-800">
-              {feedback.location || "Chưa có thông tin"}
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs text-slate-500">
-              Ngày gửi
-            </p>
-            <p className="mt-1 font-medium text-slate-800">
-              {formatDate(feedback.createdAt)}
-            </p>
-          </div>
-
-          <div>
-            <p className="text-xs text-slate-500">
-              Cập nhật gần nhất
-            </p>
-            <p className="mt-1 font-medium text-slate-800">
-              {formatDate(feedback.updatedAt)}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-6 border-t border-slate-100 pt-5">
-          <p className="text-sm font-semibold text-slate-700">
-            Nội dung người gửi
+      <section className="overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-sm">
+        <div className="border-b border-blue-100 bg-gradient-to-r from-blue-50 to-white px-5 py-4 sm:px-6">
+          <h3 className="text-lg font-extrabold text-blue-950">
+            Nội dung góp ý
+          </h3>
+          <p className="mt-1 text-sm text-blue-700">
+            Thông tin người gửi và nội dung ý kiến đóng góp
           </p>
-
-          <div className="mt-3 whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-4 text-sm leading-7 text-slate-800">
-            {feedback.content}
-          </div>
         </div>
 
-        <div className="mt-5 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-slate-700">
-              Trạng thái công khai
-            </p>
+        <div className="p-5 sm:p-6">
+          <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div>
+              <p className="text-xs text-slate-500">
+                Mã góp ý
+              </p>
+              <p className="mt-1 font-semibold text-slate-800">
+                {feedback.feedbackId}
+              </p>
+            </div>
 
-            <p className="mt-1 text-sm text-slate-500">
-              {feedback.isPublic
-                ? "Góp ý và toàn bộ phản hồi đang được công khai."
-                : "Góp ý và toàn bộ phản hồi đang ở chế độ riêng tư."}
-            </p>
+            <div>
+              <p className="text-xs text-slate-500">
+                Mã hòm thư
+              </p>
+              <p className="mt-1 font-semibold text-slate-800">
+                {feedback.mailboxId}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-slate-500">
+                Tên hòm thư
+              </p>
+              <p className="mt-1 font-semibold text-slate-800">
+                {feedback.mailboxName}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-slate-500">
+                Vị trí
+              </p>
+              <p className="mt-1 font-semibold text-slate-800">
+                {feedback.location || "Chưa có thông tin"}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-slate-500">
+                Ngày gửi
+              </p>
+              <p className="mt-1 font-medium text-slate-800">
+                {formatDate(feedback.createdAt)}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-slate-500">
+                Cập nhật gần nhất
+              </p>
+              <p className="mt-1 font-medium text-slate-800">
+                {formatDate(feedback.updatedAt)}
+              </p>
+            </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleToggleVisibility}
-            disabled={visibilitySubmitting}
-            className={`rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
-              feedback.isPublic
-                ? "bg-slate-600 hover:bg-slate-700"
-                : "bg-primary hover:bg-primary-dark"
-            }`}
-          >
-            {visibilitySubmitting
-              ? "Đang cập nhật..."
-              : feedback.isPublic
-                ? "Chuyển về riêng tư"
-                : "Công khai góp ý"}
-          </button>
+          <div className="mt-6 border-t border-slate-100 pt-5">
+            <p className="text-sm font-semibold text-slate-700">
+              Nội dung người gửi
+            </p>
+
+            <div className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-blue-200 border-l-4 border-l-blue-500 bg-blue-50 p-5 text-base font-medium leading-8 text-slate-800">
+              {feedback.content}
+            </div>
+          </div>
+
+          <div className="mt-6 flex flex-col gap-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-slate-700">
+                Trạng thái công khai
+              </p>
+
+              <p className="mt-1 text-sm text-slate-500">
+                {feedback.isPublic
+                  ? "Góp ý và toàn bộ phản hồi đang được công khai."
+                  : "Góp ý và toàn bộ phản hồi đang ở chế độ riêng tư."}
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleToggleVisibility}
+              disabled={visibilitySubmitting}
+              className={`rounded-lg px-5 py-2.5 text-sm font-bold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                feedback.isPublic
+                  ? "bg-amber-600 hover:bg-amber-700"
+                  : "bg-emerald-600 hover:bg-emerald-700"
+              }`}
+            >
+              {visibilitySubmitting
+                ? "Đang cập nhật..."
+                : feedback.isPublic
+                  ? "Chuyển về riêng tư"
+                  : "Công khai góp ý"}
+            </button>
+          </div>
         </div>
       </section>
 
     {/* Xử lý góp ý */}
-    <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-      <h3 className="text-lg font-bold text-slate-900">
-        Xử lý góp ý
-      </h3>
+    <section className="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
+      <div className="border-b border-amber-100 bg-gradient-to-r from-amber-50 to-white px-5 py-4 sm:px-6">
+        <h3 className="text-lg font-extrabold text-amber-950">
+          Xử lý góp ý
+        </h3>
+        <p className="mt-1 text-sm text-amber-700">
+          Cập nhật trạng thái và gửi phản hồi của đơn vị
+        </p>
+      </div>
 
-      <form
-        onSubmit={handleUpdateFeedback}
-        className="mt-5 space-y-5"
-      >
-        {/* Trạng thái */}
-        <div>
-          <label
-            htmlFor="newStatus"
-            className="mb-2 block text-sm font-medium text-slate-700"
-          >
-            Trạng thái mới
-          </label>
-
-          <select
-            id="newStatus"
-            value={newStatus}
-            onChange={(event) => setNewStatus(event.target.value)}
-            disabled={submitting}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-          >
-            {STATUS_OPTIONS.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Nội dung phản hồi */}
-        <div>
-          <label
-            htmlFor="newResponse"
-            className="mb-2 block text-sm font-medium text-slate-700"
-          >
-            Nội dung phản hồi
-          </label>
-
-          <textarea
-            id="newResponse"
-            value={newResponse}
-            onChange={(event) => setNewResponse(event.target.value)}
-            maxLength={5000}
-            rows={5}
-            disabled={submitting}
-            placeholder="Nhập nội dung phản hồi cho ý kiến này..."
-            className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm leading-6 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
-          />
-
-          <p className="mt-1 text-right text-xs text-slate-400">
-            {newResponse.length}/5000
-          </p>
-        </div>
-
-        {/* Nút cập nhật duy nhất */}
-        <button
-          type="submit"
-          disabled={
-            submitting ||
-            (newStatus === feedback.status && !newResponse.trim())
-          }
-          className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
+      <div className="p-5 sm:p-6">
+        <form
+          onSubmit={handleUpdateFeedback}
+          className="mt-5 space-y-5"
         >
-          {submitting ? "Đang cập nhật..." : "Cập nhật"}
-        </button>
-      </form>
+          {/* Trạng thái */}
+          <div>
+            <label
+              htmlFor="newStatus"
+              className="mb-2 block text-sm font-medium text-slate-700"
+            >
+              Trạng thái mới
+            </label>
+
+            <select
+              id="newStatus"
+              value={newStatus}
+              onChange={(event) => setNewStatus(event.target.value)}
+              disabled={submitting}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            >
+              {STATUS_OPTIONS.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Nội dung phản hồi */}
+          <div>
+            <label
+              htmlFor="newResponse"
+              className="mb-2 block text-sm font-medium text-slate-700"
+            >
+              Nội dung phản hồi
+            </label>
+
+            <textarea
+              id="newResponse"
+              value={newResponse}
+              onChange={(event) => setNewResponse(event.target.value)}
+              maxLength={5000}
+              rows={5}
+              disabled={submitting}
+              placeholder="Nhập nội dung phản hồi cho ý kiến này..."
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm leading-6 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+            />
+
+            <p className="mt-1 text-right text-xs text-slate-400">
+              {newResponse.length}/5000
+            </p>
+          </div>
+
+          {/* Nút cập nhật duy nhất */}
+          <button
+            type="submit"
+            disabled={
+              submitting ||
+              (newStatus === feedback.status && !newResponse.trim())
+            }
+            className="rounded-lg bg-[#4B5320] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#35451A] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {submitting ? "Đang cập nhật..." : "Cập nhật"}
+          </button>
+        </form>
+      </div>
     </section>
 
       {/* Danh sách phản hồi */}
-
       {/* Lịch sử xử lý: phản hồi và trạng thái trong cùng một khung */}
-      <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-        <h3 className="text-lg font-bold text-slate-900">
-          Lịch sử xử lý ({responses.length + history.length})
-        </h3>
-
-        {/* Lịch sử phản hồi */}
-        <div className="mt-5">
-          <h4 className="text-sm font-semibold text-slate-700">
-            Lịch sử phản hồi ({responses.length})
-          </h4>
-
-          {responses.length === 0 ? (
-            <p className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
-              Chưa có phản hồi nào.
-            </p>
-          ) : (
-            <div className="mt-3 space-y-3">
-              {responses.map((item) => (
-                <div
-                  key={item.responseId}
-                  className="rounded-lg border border-slate-200 p-4"
-                >
-                  <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-sm font-semibold text-slate-800">
-                      {item.adminName}
-                    </p>
-
-                    <p className="text-xs text-slate-500">
-                      {formatDate(item.createdAt)}
-                    </p>
-                  </div>
-
-                  <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">
-                    {item.content}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
+      <section className="overflow-hidden rounded-2xl border border-[#DCE4C8] bg-white shadow-sm">
+        <div className="border-b border-[#E5EBD8] bg-[#F5F7EF] px-5 py-4 sm:px-6">
+          <h3 className="text-lg font-extrabold text-[#35451A]">
+            Lịch sử xử lý ({responses.length + history.length})
+          </h3>
+          <p className="mt-1 text-sm text-slate-500">
+            Theo dõi các phản hồi và thay đổi trạng thái của góp ý
+          </p>
         </div>
 
-        {/* Đường phân cách */}
-        <div className="my-6 border-t border-slate-100" />
+        <div className="p-5 sm:p-6">
 
-        {/* Lịch sử trạng thái */}
-        <div>
-          <h4 className="text-sm font-semibold text-slate-700">
-            Lịch sử trạng thái ({history.length})
-          </h4>
+          {/* Lịch sử phản hồi */}
+          <div className="mt-5">
+            <h4 className="text-sm font-semibold text-slate-700">
+              Lịch sử phản hồi ({responses.length})
+            </h4>
 
-          {history.length === 0 ? (
-            <p className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
-              Chưa có lịch sử thay đổi trạng thái.
-            </p>
-          ) : (
-            <div className="mt-4 space-y-4">
-              {history.map((item) => (
-                <div
-                  key={item.historyId}
-                  className="border-l-2 border-primary-light pl-4"
-                >
-                  <p className="text-sm font-semibold text-slate-800">
-                    {getStatusLabel(item.oldStatus)} →{" "}
-                    {getStatusLabel(item.newStatus)}
-                  </p>
+            {responses.length === 0 ? (
+              <p className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
+                Chưa có phản hồi nào.
+              </p>
+            ) : (
+              <div className="mt-3 space-y-3">
+                {responses.map((item) => (
+                  <div
+                    key={item.responseId}
+                    className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4"
+                  >
+                    <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                      <p className="text-sm font-semibold text-slate-800">
+                        {item.adminName}
+                      </p>
 
-                  <p className="mt-1 text-xs text-slate-500">
-                    {item.changedByName} · {formatDate(item.createdAt)}
-                  </p>
+                      <p className="text-xs text-slate-500">
+                        {formatDate(item.createdAt)}
+                      </p>
+                    </div>
 
-                  {item.note && (
-                    <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">
-                      Ghi chú: {item.note}
+                    <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">
+                      {item.content}
                     </p>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Đường phân cách */}
+          <div className="my-6 border-t border-slate-100" />
+          {/* Lịch sử trạng thái */}
+          <div>
+            <h4 className="text-sm font-semibold text-slate-700">
+              Lịch sử trạng thái ({history.length})
+            </h4>
+
+            {history.length === 0 ? (
+              <p className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
+                Chưa có lịch sử thay đổi trạng thái.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-4">
+                {history.map((item) => (
+                  <div
+                    key={item.historyId}
+                    className="rounded-r-xl border-l-4 border-[#82964B] bg-[#F5F7EF] py-3 pl-4 pr-3"
+                  >
+                    <p className="text-sm font-semibold text-slate-800">
+                      {getStatusLabel(item.oldStatus)} →{" "}
+                      {getStatusLabel(item.newStatus)}
+                    </p>
+
+                    <p className="mt-1 text-xs text-slate-500">
+                      {item.changedByName} · {formatDate(item.createdAt)}
+                    </p>
+
+                    {item.note && (
+                      <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">
+                        Ghi chú: {item.note}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </section>
     </div>

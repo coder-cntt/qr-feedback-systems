@@ -112,7 +112,7 @@ export default function LookupPage() {
         <form onSubmit={handleLookup} className="mt-8 space-y-4">
           <div>
             <label
-              htmlFor="trackingCode"
+              htmlFor="feedbackId"
               className="mb-2 block text-sm font-medium text-slate-800"
             >
               Mã tra cứu

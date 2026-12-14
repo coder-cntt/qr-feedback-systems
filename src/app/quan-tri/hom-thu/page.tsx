@@ -259,20 +259,89 @@ export default function MailboxManagementPage() {
     }
   }
 
+  
   async function handleDownloadQr(mailboxId: string) {
     const qrUrl = getQrUrl(mailboxId);
 
     try {
-      const response = await fetch(qrUrl);
+      // Tải mã QR
+      const qrImage = new window.Image();
+      qrImage.crossOrigin = "anonymous";
 
-      if (!response.ok) {
-        throw new Error("Không thể tải ảnh QR.");
+      await new Promise<void>((resolve, reject) => {
+        qrImage.onload = () => resolve();
+        qrImage.onerror = () => reject(
+          new Error("Không thể tải ảnh QR.")
+        );
+        qrImage.src = qrUrl;
+      });
+
+      // Tải logo Sư đoàn 330
+      const logoImage = new window.Image();
+
+      await new Promise<void>((resolve, reject) => {
+        logoImage.onload = () => resolve();
+        logoImage.onerror = () => reject(
+          new Error("Không thể tải logo Sư đoàn 330.")
+        );
+        logoImage.src = "/branding/logo-su-doan-330.png";
+      });
+
+      // Ghép QR và logo bằng Canvas
+      const canvas = document.createElement("canvas");
+      canvas.width = 500;
+      canvas.height = 500;
+
+      const context = canvas.getContext("2d");
+
+      if (!context) {
+        throw new Error("Không thể tạo ảnh QR.");
       }
 
-      const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
+      context.fillStyle = "#FFFFFF";
+      context.fillRect(0, 0, 500, 500);
 
+      context.drawImage(qrImage, 0, 0, 500, 500);
+
+      // Khung trắng ở giữa để bảo vệ khả năng quét QR
+      const logoSize = 100;
+      const padding = 12;
+      const center = 250;
+
+      context.fillStyle = "#FFFFFF";
+      context.beginPath();
+      context.roundRect(
+        center - logoSize / 2 - padding,
+        center - logoSize / 2 - padding,
+        logoSize + padding * 2,
+        logoSize + padding * 2,
+        14
+      );
+      context.fill();
+
+      // Vẽ logo ở chính giữa
+      context.drawImage(
+        logoImage,
+        center - logoSize / 2,
+        center - logoSize / 2,
+        logoSize,
+        logoSize
+      );
+
+      // Xuất ảnh PNG
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((result) => {
+          if (result) {
+            resolve(result);
+          } else {
+            reject(new Error("Không thể xuất ảnh QR."));
+          }
+        }, "image/png");
+      });
+
+      const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
+
       link.href = objectUrl;
       link.download = `QR-${mailboxId}.png`;
 
@@ -280,16 +349,18 @@ export default function MailboxManagementPage() {
       link.click();
       link.remove();
 
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      window.setTimeout(() => {
+        URL.revokeObjectURL(objectUrl);
+      }, 1000);
 
-      showSnackbar("Đã tải mã QR thành công!");
-    } catch {
+      showSnackbar("Đã tải mã QR kèm logo Sư đoàn 330!");
+    } catch (error) {
+      console.error("Download QR error:", error);
+
       showSnackbar(
-        "Không thể tải trực tiếp. Đang mở mã QR trong tab mới.",
+        "Không thể tạo ảnh QR có logo. Vui lòng kiểm tra ảnh QR và logo.",
         "error"
       );
-
-      window.open(qrUrl, "_blank", "noopener,noreferrer");
     }
   }
 
@@ -673,26 +744,28 @@ export default function MailboxManagementPage() {
                         {mailboxUrl}
                       </p>
                     </div>
-
+  
                     {/* Thao tác */}
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         onClick={() => void handleCopyUrl(mailbox.mailboxId)}
-                        className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:border-blue-300 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
                       >
+                        <span aria-hidden="true">⧉</span>
                         Sao chép đường dẫn
                       </button>
 
                       <button
                         type="button"
                         onClick={() => openEditForm(mailbox)}
-                        className={`rounded-lg border px-3 py-2 text-xs font-semibold ${
+                        className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 ${
                           isEditing
-                            ? "border-slate-300 bg-slate-100 text-slate-700"
-                            : "border-primary/30 text-primary hover:bg-primary-light/40"
+                            ? "border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 focus-visible:ring-slate-300"
+                            : "border-amber-200 bg-amber-50 text-amber-800 hover:border-amber-300 hover:bg-amber-100 focus-visible:ring-amber-300"
                         }`}
                       >
+                        <span aria-hidden="true">✎</span>
                         {isEditing ? "Đóng chỉnh sửa" : "Chỉnh sửa"}
                       </button>
 
@@ -700,8 +773,9 @@ export default function MailboxManagementPage() {
                         href={mailboxUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-semibold text-emerald-700 transition hover:border-emerald-300 hover:bg-emerald-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
                       >
+                        <span aria-hidden="true">↗</span>
                         Mở trang góp ý
                       </a>
                     </div>
@@ -713,15 +787,26 @@ export default function MailboxManagementPage() {
                       Mã QR hòm thư
                     </p>
 
-                    <div className="rounded-lg border border-slate-200 bg-white p-2">
-                      <img
-                        src={getQrUrl(mailbox.mailboxId)}
-                        alt={`Mã QR ${mailbox.name}`}
-                        width={160}
-                        height={160}
-                        className="h-40 w-40 object-contain"
-                        loading="lazy"
-                      />
+                    <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+                      <div className="relative h-40 w-40">
+                        <img
+                          src={getQrUrl(mailbox.mailboxId)}
+                          alt={`Mã QR ${mailbox.name}`}
+                          width={160}
+                          height={160}
+                          className="h-40 w-40 object-contain"
+                          loading="lazy"
+                        />
+
+                        {/* Logo Sư đoàn 330 ở giữa mã QR */}
+                        <div className="absolute left-1/2 top-1/2 flex h-[42px] w-[42px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-lg border-2 border-white bg-white p-1 shadow-md">
+                          <img
+                            src="/branding/logo-su-doan-330.png"
+                            alt="Logo Sư đoàn 330"
+                            className="h-full w-full object-contain"
+                          />
+                        </div>
+                      </div>
                     </div>
 
                     <button
@@ -729,7 +814,7 @@ export default function MailboxManagementPage() {
                       onClick={() =>
                         void handleDownloadQr(mailbox.mailboxId)
                       }
-                      className="mt-3 w-full rounded-lg bg-primary px-3 py-2.5 text-xs font-semibold text-white hover:bg-primary-dark"
+                      className="mt-3 inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[#4B5320] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#2F3A14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8A9A52] focus-visible:ring-offset-2"
                     >
                       Tải ảnh QR
                     </button>

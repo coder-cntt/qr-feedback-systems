@@ -1,12 +1,13 @@
+
 @import "tailwindcss";
 
 :root {
-  --background: #f4f6ee;      /* nền xanh xám rất nhạt */
-  --foreground: #1f2a17;      /* chữ xanh đen đậm */
-  --primary: #4b5320;         /* xanh olive quân đội */
-  --primary-dark: #2f3a14;    /* olive đậm (hover, active) */
-  --primary-light: #e3e9cf;   /* olive nhạt (nền thẻ, badge) */
-  --accent: #c9a227;          /* vàng đồng, điểm nhấn kiểu quân hiệu */
+  --background: #f4f6ee;
+  --foreground: #1f2a17;
+  --primary: #4b5320;
+  --primary-dark: #2f3a14;
+  --primary-light: #e3e9cf;
+  --accent: #c9a227;
 }
 
 * {
@@ -21,7 +22,16 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family:
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    Roboto,
+    Arial,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 button,
@@ -30,8 +40,8 @@ textarea {
   font: inherit;
 }
 
+/* Chỉ bỏ gạch chân, không ghi đè màu chữ của Link */
 a {
-  color: inherit;
   text-decoration: none;
 }
 

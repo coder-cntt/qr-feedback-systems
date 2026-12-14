@@ -6,8 +6,8 @@ import SiteFooter from "@/components/site-footer";
 
 export const metadata: Metadata = {
   title: {
-    default: "QR Feedback System",
-    template: "%s | QR Feedback System",
+    default: "Hệ thống tiếp nhận ý kiến đóng góp",
+    template: "%s | Hệ thống tiếp nhận ý kiến đóng góp",
   },
   description:
     "Hệ thống tiếp nhận, quản lý và theo dõi ý kiến đóng góp thông qua mã QR.",
