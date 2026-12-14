@@ -26,6 +26,13 @@ type AppsScriptAuthResponse = {
   };
 };
 
+type AppsScriptSessionStatusResponse = {
+  success: boolean;
+  active: boolean;
+  sessionVersion?: number;
+  message?: string;
+};
+
 /**
  * Xác thực Username và Password.
  * Chỉ chạy phía server.
@@ -56,7 +63,9 @@ export async function authenticateCredentials(
     !result.success ||
     !result.user ||
     result.user.status !== "ACTIVE" ||
-    !["ADMIN", "STAFF"].includes(result.user.role)
+    !["ADMIN", "STAFF"].includes(result.user.role) ||
+    !Number.isSafeInteger(result.user.sessionVersion) ||
+    result.user.sessionVersion < 1
   ) {
     return null;
   }
@@ -75,6 +84,7 @@ export async function authenticateCredentials(
     username: result.user.username,
     fullName: result.user.fullName,
     role: result.user.role as "ADMIN" | "STAFF",
+    sessionVersion: result.user.sessionVersion,
   };
 }
 
@@ -101,6 +111,8 @@ export async function createAuthSession(
 
 /**
  * Lấy thông tin người dùng từ session hiện tại.
+ * Đồng thời kiểm tra trạng thái tài khoản và sessionVersion
+ * trực tiếp từ Google Apps Script.
  */
 export async function getCurrentUser(): Promise<SessionUser | null> {
   const cookieStore = await cookies();
@@ -119,7 +131,37 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
     return null;
   }
 
-  return session.user;
+  const user = session.user;
+
+  try {
+    const status =
+      await callAppsScript<AppsScriptSessionStatusResponse>(
+        "getUserSessionStatus",
+        {
+          userId: user.userId,
+        }
+      );
+
+    if (
+      !status.success ||
+      status.active !== true ||
+      !Number.isSafeInteger(status.sessionVersion) ||
+      status.sessionVersion !== user.sessionVersion
+    ) {
+      return null;
+    }
+
+    return user;
+  } catch (error) {
+    // Không chấp nhận session nếu không xác minh được
+    // trạng thái tài khoản từ Apps Script.
+    console.error(
+      "Không thể xác minh trạng thái session:",
+      error
+    );
+
+    return null;
+  }
 }
 
 /**

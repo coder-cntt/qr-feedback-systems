@@ -58,7 +58,7 @@ export default function SiteFooter() {
                     Đơn vị vận hành website
                   </p>
                   <p className="mt-1 text-sm font-semibold text-white">
-                    Ban Dân vận - Phòng Chính trị
+                    Tổ CNTT - Phòng Tham mưu
                   </p>
                 </div>
 
