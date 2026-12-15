@@ -10,7 +10,7 @@ export default function SiteFooter() {
         <div className="grid gap-10 border-b border-white/15 pb-9 md:grid-cols-[1.2fr_1fr]">
 
           <div>
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 items-center gap-4">
               <div className="relative h-16 w-16 shrink-0 overflow-hidden rounded-xl bg-white p-1">
                 <Image
                   src="/branding/logo-su-doan-330.png"
@@ -21,11 +21,11 @@ export default function SiteFooter() {
                 />
               </div>
 
-              <div>
-                <h2 className="text-lg font-extrabold tracking-wide text-white sm:text-xl">
+              <div className="min-w-0">
+                <h2 className="break-words text-lg font-extrabold tracking-wide text-white sm:text-xl">
                   SƯ ĐOÀN 330
                 </h2>
-                <p className="mt-1 text-sm text-lime-100/80">
+                <p className="mt-1 break-words text-sm text-lime-100/80">
                   Hệ thống tiếp nhận ý kiến đóng góp
                 </p>
               </div>

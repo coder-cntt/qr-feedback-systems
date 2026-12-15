@@ -311,7 +311,7 @@ export default function FeedbackListPage() {
             type="button"
             onClick={() => void loadFeedbacks()}
             disabled={loading}
-            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+            className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 sm:w-auto"
           >
             Làm mới
           </button>
@@ -361,16 +361,16 @@ export default function FeedbackListPage() {
                     </p>
 
                     <div className="mt-3 flex flex-col gap-1 text-xs text-slate-400 sm:flex-row sm:flex-wrap sm:gap-x-4">
-                      <span>
+                      <span className="break-all">
                         Mã: {item.feedbackId}
                       </span>
 
-                      <span>
+                      <span className="break-all">
                         Hòm thư: {item.mailboxId}
                       </span>
 
                       {item.location && (
-                        <span>
+                        <span className="break-all">
                           Địa điểm: {item.location}
                         </span>
                       )}
@@ -384,7 +384,7 @@ export default function FeedbackListPage() {
                   <div className="flex shrink-0 items-center">
                     <Link
                       href={`/quan-tri/chi-tiet/${encodeURIComponent(item.feedbackId)}`}
-                      className="inline-flex items-center justify-center rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white"
+                      className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white sm:w-auto"
                     >
                       Xem chi tiết
                     </Link>
