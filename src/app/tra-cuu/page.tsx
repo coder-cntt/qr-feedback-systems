@@ -99,8 +99,8 @@ export default function LookupPage() {
 
   return (
     <div className="public-page">
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm md:p-8">
-        <h1 className="text-3xl font-extrabold tracking-tight text-[#35451A]">
+      <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 md:p-8">
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#35451A] sm:text-3xl">
           Tra cứu ý kiến
         </h1>
 
@@ -158,7 +158,7 @@ export default function LookupPage() {
               </span>
             </div>
 
-            <div className='p-6'>
+            <div className='p-4 sm:p-6'>
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
                 <div>
                   <p className="text-sm text-slate-500">Mã góp ý</p>
@@ -169,7 +169,7 @@ export default function LookupPage() {
 
                 <div>
                   <p className="text-sm text-slate-500">Mã hòm thư</p>
-                  <p className="mt-1 font-medium text-slate-900">
+                  <p className="mt-1 break-all font-medium text-slate-900">
                     {feedback.mailboxId}
                   </p>
                 </div>
@@ -191,7 +191,7 @@ export default function LookupPage() {
             </div>
             
 
-            <div className="public-feedback-content mt-5 whitespace-pre-wrap leading-8">
+            <div className="public-feedback-content mt-5 break-words whitespace-pre-wrap leading-8">
               <p className="text-sm font-medium text-slate-500">
                 Nội dung góp ý
               </p>

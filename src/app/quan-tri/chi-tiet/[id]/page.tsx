@@ -428,7 +428,7 @@ export default function FeedbackDetailPage() {
               <p className="text-xs text-slate-500">
                 Vị trí
               </p>
-              <p className="mt-1 font-semibold text-slate-800">
+              <p className="mt-1 break-words font-semibold text-slate-800">
                 {feedback.location || "Chưa có thông tin"}
               </p>
             </div>
