@@ -49,9 +49,9 @@ export default function HomePage() {
         <div className="pointer-events-none absolute -right-24 -top-32 h-96 w-96 rounded-full bg-white/5 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-40 left-1/3 h-80 w-80 rounded-full bg-lime-300/10 blur-3xl" />
 
-        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-6 sm:py-20 lg:grid-cols-[1.15fr_0.85fr] lg:gap-16 lg:px-8 lg:py-24">
+        <div className="relative mx-auto grid w-full max-w-7xl min-w-0 grid-cols-1 items-center gap-8 px-4 py-12 sm:gap-12 sm:px-6 sm:py-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-16 lg:px-8 lg:py-24">
           {/* Nội dung giới thiệu */}
-          <div>
+          <div className="min-w-0">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-lime-100">
               <span className="h-2 w-2 rounded-full bg-lime-300" />
               Hệ thống tiếp nhận ý kiến đóng góp
@@ -95,10 +95,10 @@ export default function HomePage() {
           </div>
 
           {/* Bảng giới thiệu chức năng */}
-          <div className="relative mx-auto w-full max-w-[440px] lg:ml-auto lg:mr-0">
+          <div className="relative mx-auto w-full max-w-[440px] lg:ml-auto lg:mr-0 min-w-0">
             <div className="absolute -inset-4 rounded-[2rem] bg-white/5 blur-xl" />
 
-            <div className="relative rounded-3xl border border-white/15 bg-white/[0.09] p-5 shadow-2xl backdrop-blur-md sm:p-6">
+            <div className="relative min-w-0 rounded-3xl border border-white/15 bg-white/[0.09] p-4 shadow-2xl backdrop-blur-md sm:p-6">
               <div className="flex items-center justify-between border-b border-white/15 pb-5">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-widest text-lime-200">
