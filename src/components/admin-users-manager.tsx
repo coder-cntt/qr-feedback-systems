@@ -206,7 +206,7 @@ export default function AdminUsersManager() {
         </div>
       )}
 
-      <section className="admin-panel p-5">
+      <section className="admin-panel p-4 sm:p-5">
         <h3 className="font-bold text-[#35451A]">
           Tạo tài khoản STAFF
         </h3>
@@ -265,7 +265,7 @@ export default function AdminUsersManager() {
             <button
               type="submit"
               disabled={submitting}
-              className="admin-btn-primary"
+              className="admin-btn-primary min-h-11 w-full sm:w-auto"
             >
               {submitting ? "Đang xử lý..." : "Tạo tài khoản"}
             </button>
@@ -283,7 +283,7 @@ export default function AdminUsersManager() {
             type="button"
             onClick={() => void loadUsers()}
             disabled={loading}
-            className="admin-btn-secondary"
+            className="admin-btn-secondary min-h-11 shrink-0"
           >
             Làm mới
           </button>
@@ -346,7 +346,7 @@ export default function AdminUsersManager() {
                             setNewPassword("");
                             setError("");
                           }}
-                          className="inline-flex min-h-9 items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+                          className="inline-flex min-h-11 items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
                         >
                           Đặt lại mật khẩu
                         </button>
@@ -355,7 +355,7 @@ export default function AdminUsersManager() {
                           type="button"
                           disabled={submitting}
                           onClick={() => void handleToggleStatus(user)}
-                          className="inline-flex min-h-9 items-center rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
+                          className="inline-flex min-h-11 items-center rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50"
                         >
                           {user.status === "ACTIVE" ? "Khóa" : "Mở khóa"}
                         </button>
@@ -391,7 +391,7 @@ export default function AdminUsersManager() {
               type="button"
               onClick={() => void handleResetPassword()}
               disabled={submitting}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+              className="min-h-11 w-full rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
             >
               Xác nhận
             </button>
@@ -402,7 +402,7 @@ export default function AdminUsersManager() {
                 setSelectedUser(null);
                 setNewPassword("");
               }}
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm"
+              className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm sm:w-auto"
             >
               Hủy
             </button>

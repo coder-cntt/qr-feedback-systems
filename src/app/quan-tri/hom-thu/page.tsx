@@ -444,7 +444,7 @@ function handleDownloadQr(mailboxId: string) {
             type="button"
             onClick={resetForm}
             disabled={submitting}
-            className="rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-white"
+            className="min-h-11 shrink-0 rounded-lg px-3 py-2 text-sm text-slate-500 hover:bg-white"
           >
             Đóng
           </button>
@@ -730,7 +730,7 @@ function handleDownloadQr(mailboxId: string) {
                   {/* Thông tin */}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-lg font-extrabold tracking-tight text-[#384016]">
+                      <h3 className="break-words text-lg font-extrabold tracking-tight text-[#384016]">
                         {mailbox.name}
                       </h3>
 
@@ -747,13 +747,13 @@ function handleDownloadQr(mailboxId: string) {
                       Mã: {mailbox.mailboxId}
                     </p>
 
-                    <p className="mt-3 flex flex-wrap items-center gap-1 text-sm text-slate-700">
+                    <p className="mt-3 flex flex-wrap items-center gap-1 break-words text-sm text-slate-700">
                       <span className="font-semibold">Địa điểm:</span>{" "}
                       {mailbox.location || "Chưa cập nhật"}
                     </p>
 
                     {mailbox.description && (
-                      <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-500">
+                      <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-500">
                         {mailbox.description}
                       </p>
                     )}
