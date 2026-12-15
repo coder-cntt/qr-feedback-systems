@@ -169,7 +169,7 @@ export default function LookupPage() {
 
                 <div>
                   <p className="text-sm text-slate-500">Mã hòm thư</p>
-                  <p className="mt-1 break-all font-medium text-slate-900">
+                  <p className="mt-1 break-words font-medium text-slate-900">
                     {feedback.mailboxId}
                   </p>
                 </div>
