@@ -273,7 +273,7 @@ export default function AdminUsersManager() {
         </form>
       </section>
 
-      <section className="admin-panel p-5">
+      <section className="admin-panel p-4 sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <h3 className="font-semibold text-slate-900">
             Danh sách tài khoản

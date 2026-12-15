@@ -654,7 +654,7 @@ export default function FeedbackDetailPage() {
                     </p>
 
                     {item.note && (
-                      <p className="mt-2 whitespace-pre-wrap text-sm text-slate-600">
+                      <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-600">
                         Ghi chú: {item.note}
                       </p>
                     )}
