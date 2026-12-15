@@ -363,12 +363,12 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
                   {/* Thông tin hòm thư */}
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
                     <div className="min-w-0">
-                      <h4 className="text-base font-bold text-slate-900 sm:text-lg">
+                      <h4 className="break-words text-base font-bold text-slate-900 sm:text-lg">
                         Hòm thư {item.mailboxName}
                       </h4>
 
                       {item.location && (
-                        <p className="mt-1 text-sm font-medium text-slate-600">
+                        <p className="mt-1 break-words text-sm font-medium text-slate-600">
                           Địa điểm: {item.location}
                         </p>
                       )}

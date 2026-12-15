@@ -169,7 +169,7 @@ export default function LookupPage() {
 
                 <div>
                   <p className="text-sm text-slate-500">Mã hòm thư</p>
-                  <p className="mt-1 break-words font-medium text-slate-900">
+                  <p className="mt-1 break-all font-medium text-slate-900">
                     {feedback.mailboxId}
                   </p>
                 </div>
@@ -196,7 +196,7 @@ export default function LookupPage() {
                 Nội dung góp ý
               </p>
 
-              <p className="mt-2 whitespace-pre-wrap leading-7 text-slate-800">
+              <p className="mt-2 whitespace-pre-wrap break-words leading-7 text-slate-800">
                 {feedback.content}
               </p>
             </div>
@@ -220,7 +220,7 @@ export default function LookupPage() {
                     key={response.responseId}
                     className="public-response-content"
                   >
-                    <p className="whitespace-pre-wrap leading-7 text-slate-800">
+                    <p className="whitespace-pre-wrap break-words leading-7 text-slate-800">
                       {response.content}
                     </p>
 
