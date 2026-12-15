@@ -41,12 +41,12 @@ export default async function FeedbackPage({
 
   return (
     <div className="public-page">
-      <div className="public-panel p-6 sm:p-8">
+      <div className="public-panel p-4 sm:p-8">
         <p className="text-sm font-semibold uppercase tracking-wider text-primary">
           Gửi ý kiến đóng góp
         </p>
 
-        <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-[#35451A]">
+        <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[#35451A] sm:text-3xl">
           Chúng tôi muốn lắng nghe bạn
         </h1>
 
@@ -68,13 +68,13 @@ export default async function FeedbackPage({
           </div>
         ) : (
           <>
-            <div className="mt-8 space-y-4 rounded-xl bg-slate-50 p-5">
+            <div className="mt-8 min-w-0 space-y-4 rounded-xl bg-slate-50 p-4 sm:p-5">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Tên hòm thư
                 </p>
 
-                <p className="mt-1 text-lg font-bold text-[#35451A]">
+                <p className="mt-1 break-words text-lg font-bold text-[#35451A]">
                   {mailbox.name}
                 </p>
               </div>
@@ -84,7 +84,7 @@ export default async function FeedbackPage({
                   Địa điểm
                 </p>
 
-                <p className="mt-1 font-semibold text-[#64752F]">
+                <p className="mt-1 break-words font-semibold text-[#64752F]">
                   {mailbox.location}
                 </p>
               </div>
@@ -95,7 +95,7 @@ export default async function FeedbackPage({
                     Mô tả
                   </p>
 
-                  <p className="mt-1 text-sm text-slate-700">
+                  <p className="mt-1 break-words text-sm leading-6 text-slate-700">
                     {mailbox.description}
                   </p>
                 </div>
@@ -106,7 +106,7 @@ export default async function FeedbackPage({
                   Mã hòm thư
                 </p>
 
-                <p className="mt-1 font-mono font-bold text-primary-dark">
+                <p className="mt-1 break-all font-mono font-bold text-primary-dark">
                   {mailbox.mailboxId}
                 </p>
               </div>

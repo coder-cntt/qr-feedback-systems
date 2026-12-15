@@ -85,8 +85,8 @@ export default function FeedbackForm({
 
   if (result?.success && result.feedbackId) {
     return (
-      <div className="p-4 mt-8 overflow-hidden rounded-2xl border border-emerald-200 bg-white shadow-sm">
-        <div className="border-b border-emerald-100 bg-emerald-50 p-5 ">
+      <div className="mt-8 min-w-0 overflow-hidden rounded-2xl border border-emerald-200 bg-white p-3 shadow-sm sm:p-4">
+        <div className="border-b border-emerald-100 bg-emerald-50 p-4 sm:p-5">
           <h2 className="text-xl font-extrabold text-emerald-900">
             Gửi góp ý thành công!
           </h2>
@@ -110,7 +110,7 @@ export default function FeedbackForm({
           <button
             type="button"
             onClick={copyFeedbackId}
-            className="mt-4 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark"
+            className="mt-4 min-h-11 w-full rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-dark sm:w-auto"
           >
             Sao chép mã
           </button>
