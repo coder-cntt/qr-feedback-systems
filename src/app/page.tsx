@@ -119,7 +119,7 @@ export default function HomePage() {
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lime-200/15 text-xl text-lime-200">
                     01
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-bold text-white">
                       Gửi ý kiến đóng góp
                     </h3>
@@ -133,7 +133,7 @@ export default function HomePage() {
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lime-200/15 text-xl text-lime-200">
                     02
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-bold text-white">
                       Theo dõi quá trình xử lý
                     </h3>
@@ -147,7 +147,7 @@ export default function HomePage() {
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lime-200/15 text-xl text-lime-200">
                     03
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="font-bold text-white">
                       Công khai và minh bạch
                     </h3>

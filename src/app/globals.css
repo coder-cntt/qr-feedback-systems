@@ -143,7 +143,7 @@ a {
   }
 
   .public-input {
-    @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#82964B] focus:ring-2 focus:ring-[#82964B]/20;
+    @apply w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-base text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#82964B] focus:ring-2 focus:ring-[#82964B]/20 sm:text-sm;
   }
 
   .public-btn-primary {
