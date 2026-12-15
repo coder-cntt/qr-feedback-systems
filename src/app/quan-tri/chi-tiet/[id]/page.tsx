@@ -410,7 +410,7 @@ export default function FeedbackDetailPage() {
               <p className="text-xs text-slate-500">
                 Mã hòm thư
               </p>
-              <p className="mt-1 font-semibold text-slate-800">
+              <p className="mt-1 break-words font-semibold text-slate-800">
                 {feedback.mailboxId}
               </p>
             </div>
@@ -419,7 +419,7 @@ export default function FeedbackDetailPage() {
               <p className="text-xs text-slate-500">
                 Tên hòm thư
               </p>
-              <p className="mt-1 font-semibold text-slate-800">
+              <p className="mt-1 break-words font-semibold text-slate-800">
                 {feedback.mailboxName}
               </p>
             </div>
@@ -479,7 +479,7 @@ export default function FeedbackDetailPage() {
               type="button"
               onClick={handleToggleVisibility}
               disabled={visibilitySubmitting}
-              className={`rounded-lg px-5 py-2.5 text-sm font-bold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              className={`w-full rounded-lg px-5 py-2.5 text-sm font-bold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${
                 feedback.isPublic
                   ? "bg-amber-600 hover:bg-amber-700"
                   : "bg-emerald-600 hover:bg-emerald-700"
