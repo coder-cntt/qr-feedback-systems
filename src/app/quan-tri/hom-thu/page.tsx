@@ -1,6 +1,5 @@
-
 "use client";
-
+import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 
 type MailboxStats = {
@@ -57,7 +56,7 @@ function getMailboxUrl(mailboxId: string) {
 function getQrUrl(mailboxId: string) {
   const targetUrl = getMailboxUrl(mailboxId);
 
-  return `https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=12&data=${encodeURIComponent(targetUrl)}`;
+  return `https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=16&ecc=H&format=png&data=${encodeURIComponent(targetUrl)}`;
 }
 
 function formatNumber(value: number | undefined) {
@@ -76,7 +75,7 @@ export default function MailboxManagementPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const [error, setError] = useState("");
-
+  const [qrImages, setQrImages] = useState<Record<string, string>>({});
   const [snackbar, setSnackbar] = useState<{
     message: string;
     type: SnackbarType;
@@ -259,110 +258,69 @@ export default function MailboxManagementPage() {
     }
   }
 
-  
-  async function handleDownloadQr(mailboxId: string) {
-    const qrUrl = getQrUrl(mailboxId);
+  useEffect(() => {
+    let cancelled = false;
 
-    try {
-      // Tải mã QR
-      const qrImage = new window.Image();
-      qrImage.crossOrigin = "anonymous";
+    async function generateAllQrImages() {
+      const results = await Promise.all(
+        mailboxes.map(async (mailbox) => {
+          try {
+            const url = getMailboxUrl(mailbox.mailboxId);
 
-      await new Promise<void>((resolve, reject) => {
-        qrImage.onload = () => resolve();
-        qrImage.onerror = () => reject(
-          new Error("Không thể tải ảnh QR.")
-        );
-        qrImage.src = qrUrl;
-      });
+            const image = await generateQrWithLogo(url);
 
-      // Tải logo Sư đoàn 330
-      const logoImage = new window.Image();
+            return {
+              mailboxId: mailbox.mailboxId,
+              image,
+            };
+          } catch (error) {
+            console.error(
+              `Không thể tạo mã QR cho hòm thư ${mailbox.mailboxId}:`,
+              error,
+            );
 
-      await new Promise<void>((resolve, reject) => {
-        logoImage.onload = () => resolve();
-        logoImage.onerror = () => reject(
-          new Error("Không thể tải logo Sư đoàn 330.")
-        );
-        logoImage.src = "/branding/logo-su-doan-330.png";       
-      });
+            return null;
+          }
+        }),
+      );
 
-      // Ghép QR và logo bằng Canvas
-      const canvas = document.createElement("canvas");
-      canvas.width = 500;
-      canvas.height = 500;
+      if (cancelled) return;
 
-      const context = canvas.getContext("2d");
+      const images: Record<string, string> = {};
 
-      if (!context) {
-        throw new Error("Không thể tạo ảnh QR.");
+      for (const result of results) {
+        if (result) {
+          images[result.mailboxId] = result.image;
+        }
       }
 
-      context.fillStyle = "#FFFFFF";
-      context.fillRect(0, 0, 500, 500);
-
-      context.drawImage(qrImage, 0, 0, 500, 500);
-
-      // Khung trắng ở giữa để bảo vệ khả năng quét QR
-      const logoSize = 100;
-      const padding = 12;
-      const center = 250;
-
-      context.fillStyle = "#FFFFFF";
-      context.beginPath();
-      context.roundRect(
-        center - logoSize / 2 - padding,
-        center - logoSize / 2 - padding,
-        logoSize + padding * 2,
-        logoSize + padding * 2,
-        14
-      );
-      context.fill();
-
-      // Vẽ logo ở chính giữa
-      context.drawImage(
-        logoImage,
-        center - logoSize / 2,
-        center - logoSize / 2,
-        logoSize,
-        logoSize
-      );
-
-      // Xuất ảnh PNG
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((result) => {
-          if (result) {
-            resolve(result);
-          } else {
-            reject(new Error("Không thể xuất ảnh QR."));
-          }
-        }, "image/png");
-      });
-
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-
-      link.href = objectUrl;
-      link.download = `QR-${mailboxId}.png`;
-
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-
-      window.setTimeout(() => {
-        URL.revokeObjectURL(objectUrl);
-      }, 1000);
-
-      showSnackbar("Đã tải mã QR kèm logo Sư đoàn 330!");
-    } catch (error) {
-      console.error("Download QR error:", error);
-
-      showSnackbar(
-        "Không thể tạo ảnh QR có logo. Vui lòng kiểm tra ảnh QR và logo.",
-        "error"
-      );
+      setQrImages(images);
     }
+
+    void generateAllQrImages();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [mailboxes]);
+  
+function handleDownloadQr(mailboxId: string) {
+  const qrImage = qrImages[mailboxId];
+
+  if (!qrImage) {
+    alert("Mã QR đang được tạo. Vui lòng thử lại sau.");
+    return;
   }
+
+  const link = document.createElement("a");
+
+  link.href = qrImage;
+  link.download = `QR-${mailboxId}.png`;
+
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
 
   const filteredMailboxes = mailboxes.filter((mailbox) => {
     const keyword = search.trim().toLowerCase();
@@ -390,6 +348,82 @@ export default function MailboxManagementPage() {
 
   const inactiveCount = mailboxes.length - activeCount;
 
+  function loadImage(src: string): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+
+      image.onload = () => resolve(image);
+      image.onerror = () => {
+        reject(new Error(`Không thể tải hình ảnh: ${src}`));
+      };
+
+      image.src = src;
+    });
+  }
+
+  async function generateQrWithLogo(url: string): Promise<string> {
+    const canvasSize = 800;
+
+    // Tạo mã QR với mức sửa lỗi cao nhất.
+    const qrDataUrl = await QRCode.toDataURL(url, {
+      errorCorrectionLevel: "H",
+      type: "image/png",
+      width: canvasSize,
+      margin: 4,
+      color: {
+        dark: "#000000",
+        light: "#FFFFFF",
+      },
+    });
+
+    // Tải mã QR và logo.
+    const [qrImage, logoImage] = await Promise.all([
+      loadImage(qrDataUrl),
+      loadImage("/branding/logo-su-doan-330.png"),
+    ]);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = canvasSize;
+    canvas.height = canvasSize;
+
+    const context = canvas.getContext("2d");
+
+    if (!context) {
+      throw new Error("Không thể tạo ảnh mã QR.");
+    }
+
+    // Vẽ mã QR.
+    context.fillStyle = "#FFFFFF";
+    context.fillRect(0, 0, canvasSize, canvasSize);
+    context.drawImage(qrImage, 0, 0, canvasSize, canvasSize);
+
+    // Kích thước logo và nền trắng ở chính giữa.
+    const logoSize = 64;
+    const backgroundSize = 84;
+
+    const center = canvasSize / 2;
+
+    // Vẽ nền trắng để logo không bị lẫn với các ô QR.
+    context.fillStyle = "#FFFFFF";
+    context.fillRect(
+      center - backgroundSize / 2,
+      center - backgroundSize / 2,
+      backgroundSize,
+      backgroundSize,
+    );
+
+    // Vẽ logo chính giữa mã QR.
+    context.drawImage(
+      logoImage,
+      center - logoSize / 2,
+      center - logoSize / 2,
+      logoSize,
+      logoSize,
+    );
+
+    // Xuất thành một ảnh PNG duy nhất.
+    return canvas.toDataURL("image/png");
+  }
   function renderMailboxForm(isEditing: boolean, mailboxId?: string) {
     return (
       <section className="border-t border-primary/20 bg-primary-light/10 p-5 sm:p-6">
@@ -816,24 +850,20 @@ export default function MailboxManagementPage() {
                     </p>
 
                     <div className="rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-                      <div className="relative h-40 w-40">
-                        <img
-                          src={getQrUrl(mailbox.mailboxId)}
-                          alt={`Mã QR ${mailbox.name}`}
-                          width={160}
-                          height={160}
-                          className="h-40 w-40 object-contain"
-                          loading="lazy"
-                        />
-
-                        {/* Logo Sư đoàn 330 ở giữa mã QR */}
-                        <div className="absolute left-1/2 top-1/2 flex h-[42px] w-[42px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-lg border-2 border-white bg-white p-1 shadow-md">
+                      <div className="flex h-40 w-40 items-center justify-center overflow-hidden rounded-lg bg-white">
+                        {qrImages[mailbox.mailboxId] ? (
                           <img
-                            src="/branding/logo-su-doan-330.png"
-                            alt="Logo Sư đoàn 330"
+                            src={qrImages[mailbox.mailboxId]}
+                            alt={`Mã QR ${mailbox.mailboxId}`}
+                            width={160}
+                            height={160}
                             className="h-full w-full object-contain"
                           />
-                        </div>
+                        ) : (
+                          <span className="text-center text-xs text-gray-500">
+                            Đang tạo mã QR...
+                          </span>
+                        )}
                       </div>
                     </div>
 

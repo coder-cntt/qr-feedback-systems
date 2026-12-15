@@ -266,7 +266,6 @@ export default function FeedbackDetailPage() {
     }
   }
 
-
   if (loading) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
@@ -356,8 +355,11 @@ export default function FeedbackDetailPage() {
               Chi tiết góp ý
             </h2>
 
-            <p className="mt-2 text-sm font-medium text-slate-500">
-              Mã góp ý: <span className="font-bold text-[#536329]">{feedback.feedbackId}</span>
+            <p className="mt-2 break-all text-sm font-medium text-slate-500">
+              Mã góp ý:{" "}
+              <span className="font-bold text-[#536329]">
+                {feedback.feedbackId}
+              </span>
             </p>
           </div>
 
@@ -399,7 +401,7 @@ export default function FeedbackDetailPage() {
               <p className="text-xs text-slate-500">
                 Mã góp ý
               </p>
-              <p className="mt-1 font-semibold text-slate-800">
+              <p className="mt-1 break-all font-semibold text-slate-800">
                 {feedback.feedbackId}
               </p>
             </div>
@@ -565,7 +567,7 @@ export default function FeedbackDetailPage() {
               submitting ||
               (newStatus === feedback.status && !newResponse.trim())
             }
-            className="rounded-lg bg-[#4B5320] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#35451A] disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-lg bg-[#4B5320] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#35451A] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             {submitting ? "Đang cập nhật..." : "Cập nhật"}
           </button>

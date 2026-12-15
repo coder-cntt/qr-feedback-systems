@@ -57,9 +57,11 @@ export default function HomePage() {
               Hệ thống tiếp nhận ý kiến đóng góp
             </div>
 
-            <h1 className="max-w-2xl font-sans text-3xl font-extrabold leading-[1.2] tracking-tight text-white sm:text-4xl lg:text-5xl">
-              Lắng nghe ý kiến của bạn,
-              <span className="mt-2 block font-sans font-extrabold text-[#D9F99D]">
+            <h1 className="max-w-[680px] font-sans text-3xl font-extrabold leading-[1.2] tracking-tight text-white [text-wrap:balance] sm:text-4xl lg:text-[2.65rem] xl:text-[2.9rem]">
+              <span className="block">
+                Lắng nghe ý kiến của bạn,
+              </span>
+              <span className="mt-2 block font-extrabold text-[#D9F99D]">
                 cùng nhau cải thiện mỗi ngày.
               </span>
             </h1>
@@ -93,16 +95,16 @@ export default function HomePage() {
           </div>
 
           {/* Bảng giới thiệu chức năng */}
-          <div className="relative mx-auto w-full max-w-md lg:max-w-none">
+          <div className="relative mx-auto w-full max-w-[440px] lg:ml-auto lg:mr-0">
             <div className="absolute -inset-4 rounded-[2rem] bg-white/5 blur-xl" />
 
-            <div className="relative rounded-3xl border border-white/15 bg-white/[0.09] p-5 shadow-2xl backdrop-blur-md sm:p-7">
+            <div className="relative rounded-3xl border border-white/15 bg-white/[0.09] p-5 shadow-2xl backdrop-blur-md sm:p-6">
               <div className="flex items-center justify-between border-b border-white/15 pb-5">
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-widest text-lime-200">
                     Hệ thống tiếp nhận ý kiến đóng góp
                   </p>
-                  <h2 className="mt-2 text-xl font-bold text-white">
+                  <h2 className="mt-2 text-base font-bold leading-snug text-white [text-wrap:balance] sm:text-lg">
                     Ý kiến của bạn luôn được lắng nghe
                   </h2>
                 </div>
@@ -113,7 +115,7 @@ export default function HomePage() {
               </div>
 
               <div className="space-y-4 pt-5">
-                <div className="flex items-start gap-4 rounded-2xl bg-white/10 p-4">
+                <div className="flex items-start gap-3 rounded-2xl bg-white/10 p-3.5 sm:p-4">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-lime-200/15 text-xl text-lime-200">
                     01
                   </div>
@@ -121,7 +123,7 @@ export default function HomePage() {
                     <h3 className="font-bold text-white">
                       Gửi ý kiến đóng góp
                     </h3>
-                    <p className="mt-1 text-sm leading-6 text-white/65">
+                    <p className="mt-1 text-[13px] leading-5 text-white/70">
                       Quét mã QR tại hòm thư để gửi phản ánh, kiến nghị hoặc đề xuất cải thiện một cách thuận tiện.
                     </p>
                   </div>
@@ -135,7 +137,7 @@ export default function HomePage() {
                     <h3 className="font-bold text-white">
                       Theo dõi quá trình xử lý
                     </h3>
-                    <p className="mt-1 text-sm leading-6 text-white/65">
+                    <p className="mt-1 text-[13px] leading-5 text-white/70">
                       Sử dụng mã tra cứu riêng để theo dõi quá trình tiếp nhận và xử lý ý kiến.
                     </p>
                   </div>
@@ -149,7 +151,7 @@ export default function HomePage() {
                     <h3 className="font-bold text-white">
                       Công khai và minh bạch
                     </h3>
-                    <p className="mt-1 text-sm leading-6 text-white/65">
+                    <p className="mt-1 text-[13px] leading-5 text-white/70">
                       Theo dõi các ý kiến đã được giải quyết và phản hồi.
                     </p>
                   </div>
