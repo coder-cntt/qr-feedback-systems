@@ -98,18 +98,18 @@ export default function LookupPage() {
   }
 
   return (
-    <div className="public-page">
+    <div className="public-page max-w-2xl py-6 sm:py-10">
       <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 md:p-8">
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#35451A] sm:text-3xl">
+        <h1 className="text-xl font-bold tracking-tight text-[#35451A] sm:text-2xl">
           Tra cứu ý kiến
         </h1>
 
-        <p className="mt-3 leading-7 text-slate-600">
+        <p className="mt-2 text-sm leading-6 text-slate-600">
           Nhập mã tra cứu được cấp sau khi gửi ý kiến để theo dõi
           trạng thái xử lý và phản hồi từ đơn vị tiếp nhận.
         </p>
 
-        <form onSubmit={handleLookup} className="mt-8 space-y-4">
+        <form onSubmit={handleLookup} className="mt-5 space-y-3">
           <div>
             <label
               htmlFor="feedbackId"
@@ -146,7 +146,7 @@ export default function LookupPage() {
       </div>
 
       {feedback && (
-        <div className="mt-8 space-y-6">
+        <div className="mt-5 space-y-4">
           <section className="public-panel">
             <div className="public-panel-heading">
               <h2 className="text-xl font-bold text-slate-900">
