@@ -90,7 +90,7 @@ export default function LoginPage() {
               onChange={(event) => setUsername(event.target.value)}
               disabled={isLoading}
               required
-              className="h-12 w-full rounded-lg border border-slate-300 px-4 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
+              className="h-12 w-full rounded-lg border border-slate-300 px-4 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary-light disabled:bg-slate-100"
               placeholder="Nhập tên đăng nhập"
             />
           </div>
@@ -112,7 +112,7 @@ export default function LoginPage() {
               onChange={(event) => setPassword(event.target.value)}
               disabled={isLoading}
               required
-              className="h-12 w-full rounded-lg border border-slate-300 px-4 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-100"
+              className="h-12 w-full rounded-lg border border-slate-300 px-4 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary-light disabled:bg-slate-100"
               placeholder="Nhập mật khẩu"
             />
           </div>
@@ -129,7 +129,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={isLoading}
-            className="flex h-12 w-full items-center justify-center rounded-lg bg-blue-600 px-4 text-base font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-4 text-base font-semibold text-white transition hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isLoading ? "Đang đăng nhập..." : "Đăng nhập"}
           </button>

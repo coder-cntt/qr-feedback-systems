@@ -124,7 +124,15 @@ export default function FeedbackForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+    <form onSubmit={handleSubmit} className="mt-3 space-y-4 sm:mt-6">
+      <p
+        id="anonymity-note"
+        className="rounded-lg border border-primary-light bg-[#F5F7EF] px-3 py-2 text-sm text-primary-dark"
+      >
+        Bạn có thể gửi ý kiến ẩn danh. Không cần cung cấp
+        họ tên, email hoặc số điện thoại.
+      </p>
+
       <div>
         <label
           htmlFor="content"
@@ -135,6 +143,7 @@ export default function FeedbackForm({
 
         <textarea
           id="content"
+          aria-describedby="anonymity-note"
           rows={7}
           maxLength={5000}
           required
@@ -148,11 +157,6 @@ export default function FeedbackForm({
           {content.length}/5000 ký tự
         </p>
       </div>
-
-      <p className="text-sm text-slate-500">
-        Bạn có thể gửi ý kiến ẩn danh. Không cần cung cấp
-        họ tên, email hoặc số điện thoại.
-      </p>
 
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">

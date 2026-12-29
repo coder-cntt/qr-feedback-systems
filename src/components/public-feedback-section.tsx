@@ -2,6 +2,8 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import ExpandableText from "@/components/expandable-text";
+import { formatMailboxName } from "@/lib/mailbox-name";
 
 type Mailbox = {
   mailboxId: string;
@@ -218,39 +220,39 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
   }
 
   return (
-    <section className="bg-slate-50 py-16 sm:py-20 lg:py-24">
+    <section className="bg-slate-50 py-6 sm:py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto mb-12 max-w-3xl text-center">
-          <p className="text-sm font-semibold uppercase tracking-wider text-primary">
+        <div className="mx-auto mb-4 max-w-3xl text-center sm:mb-12">
+          <p className="hidden text-sm font-semibold uppercase tracking-wider text-primary sm:block">
             Công khai và minh bạch
           </p>
 
-          <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          <h2 className="text-xl font-bold tracking-tight sm:mt-2 text-slate-900 sm:text-3xl">
             Góp ý đã được giải quyết
           </h2>
 
-          <p className="mt-3 text-base leading-7 text-slate-600">
+          <p className="mt-3 hidden text-base leading-7 text-slate-600 sm:block">
             Theo dõi những ý kiến đã được tiếp nhận, xử lý và công khai
             phản hồi.
           </p>
         </div>
 
         {/* Thống kê */}
-        <div className="mx-auto mb-8 grid max-w-3xl grid-cols-2 gap-3 sm:gap-5">
-          <div className="rounded-2xl border border-primary-light bg-white p-5 text-center shadow-sm">
-            <p className="text-sm text-slate-600">
+        <div className="mx-auto mb-3 grid max-w-3xl grid-cols-2 gap-2 sm:mb-8 sm:gap-5">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-primary-light bg-white px-3 py-2 shadow-sm sm:block sm:rounded-2xl sm:p-5 sm:text-center">
+            <p className="text-xs leading-4 text-slate-600 sm:text-sm">
               Góp ý đã giải quyết
             </p>
-            <p className="mt-2 text-3xl font-bold tabular-nums text-primary">
+            <p className="text-xl font-bold tabular-nums text-primary sm:mt-2 sm:text-3xl">
               {resolvedPublicCount}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-primary-light bg-white p-5 text-center shadow-sm">
-            <p className="text-sm text-slate-600">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-primary-light bg-white px-3 py-2 shadow-sm sm:block sm:rounded-2xl sm:p-5 sm:text-center">
+            <p className="text-xs leading-4 text-slate-600 sm:text-sm">
               Hộp thư có góp ý
             </p>
-            <p className="mt-2 text-3xl font-bold tabular-nums text-primary">
+            <p className="text-xl font-bold tabular-nums text-primary sm:mt-2 sm:text-3xl">
               {mailboxCount}
             </p>
           </div>
@@ -259,20 +261,20 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
         {/* Tìm kiếm và bộ lọc */}
         <form
           onSubmit={handleSearch}
-          className="mb-8 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_240px_auto]"
+          className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:mb-8 sm:grid-cols-[1fr_240px_auto] sm:gap-3 sm:p-4"
         >
           <input
             type="search"
             value={keywordInput}
             onChange={(event) => setKeywordInput(event.target.value)}
             placeholder="Tìm theo nội dung góp ý..."
-            className="h-12 min-w-0 rounded-xl border border-slate-300 px-4 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary-light"
+            className="col-span-2 h-11 min-w-0 rounded-xl border border-slate-300 px-4 sm:col-span-1 sm:h-12 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary-light"
           />
 
           <select
             value={mailboxId}
             onChange={(event) => handleMailboxChange(event.target.value)}
-            className="h-12 min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-800 outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
+            className="h-11 min-w-0 rounded-xl border border-slate-300 bg-white px-3 sm:h-12 text-base text-slate-800 outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
           >
             <option value="">Tất cả hộp thư</option>
             {mailboxes.map((mailbox) => (
@@ -284,7 +286,7 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
 
           <button
             type="submit"
-            className="h-12 rounded-xl bg-primary px-6 text-base font-semibold text-white transition hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+            className="h-11 rounded-xl bg-primary px-4 sm:h-12 sm:px-6 text-base font-semibold text-white transition hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
           >
             Tìm kiếm
           </button>
@@ -292,7 +294,7 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
 
         {/* Số lượng kết quả */}
         {/* Tiêu đề danh sách và chú giải */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 sm:px-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-2xl border border-slate-200 bg-white px-3 py-2 sm:mb-5 sm:px-5 sm:py-3">
           {/* Tiêu đề và số lượng */}
           <div className="flex min-w-0 items-center gap-3">
             <h3 className="text-sm font-bold text-slate-800 sm:text-base">
@@ -354,92 +356,69 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
         {!loading && !error && items.length > 0 && (
           <>
             {/* Danh sách góp ý */}
-            <div className="space-y-5">
+            <div className="space-y-3 sm:space-y-4">
               {items.map((item, index) => (
                 <article
                   key={`${item.resolvedAt || "feedback"}-${index}`}
                   className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
                 >
                   {/* Thông tin hòm thư */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
-                    <div className="min-w-0">
-                      <h4 className="break-words text-base font-bold text-slate-900 sm:text-lg">
-                        Hòm thư {item.mailboxName}
-                      </h4>
+                  <div className="border-b border-slate-100 px-3 py-2 sm:px-5 sm:py-3">
+                    <h4 className="break-words text-base font-bold text-slate-900">
+                      {formatMailboxName(item.mailboxName)}
+                    </h4>
 
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                       {item.location && (
-                        <p className="mt-1 break-words text-sm font-medium text-slate-600">
-                          Địa điểm: {item.location}
+                        <p className="break-words text-sm text-slate-600">
+                          {item.location}
                         </p>
                       )}
-                    </div>
 
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-                        Đã giải quyết
+                      <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
+                        Đã giải quyết{" "}
+                        {item.resolvedAt && (
+                          <time dateTime={item.resolvedAt}>
+                            {formatDate(item.resolvedAt)}
+                          </time>
+                        )}
                       </span>
-
-                      <time className="text-xs text-slate-500">
-                        {formatDate(item.resolvedAt)}
-                      </time>
                     </div>
                   </div>
 
-                  {/* Nội dung góp ý */}
-                  <div className="px-4 pb-4 pt-3 sm:px-5 sm:pb-5">
-                    <div className="rounded-xl border border-blue-200 border-l-4 border-l-blue-500 bg-blue-50/80 p-4 sm:p-5">
-                      <p className="whitespace-pre-wrap break-words text-base font-semibold leading-7 text-slate-900 sm:text-lg">
-                        {item.content}
-                      </p>
+                  <div className="space-y-2 p-2 sm:p-3">
+                    {/* Nội dung góp ý */}
+                    <div className="rounded-xl border border-blue-200 border-l-4 border-l-blue-500 bg-blue-50/80 px-3 py-2 sm:px-4 sm:py-3">
+                      <ExpandableText text={item.content} />
 
-                      <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t border-blue-200/70 pt-3">
-                        <span className="text-xs font-medium text-blue-700">
-                          Gửi lúc:
-                        </span>
-                        <time className="text-xs font-semibold text-blue-900">
-                          {formatDateTime(item.createdAt)}
-                        </time>
-                      </div>
+                      <p className="mt-1 text-right text-xs text-blue-800">
+                        Gửi lúc: <time>{formatDateTime(item.createdAt)}</time>
+                      </p>
                     </div>
 
                     {/* Phản hồi từ đơn vị */}
                     {item.responses && item.responses.length > 0 ? (
-                      <div className="mt-3 space-y-3">
-                        {item.responses.map((response) => (
-                          <div
-                            key={response.responseId}
-                            className="rounded-xl border border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50/80 p-4 sm:p-5"
-                          >
-                            <p className="whitespace-pre-wrap break-words text-base font-semibold leading-7 text-slate-900 sm:text-lg">
-                              {response.content}
-                            </p>
+                      item.responses.map((response) => (
+                        <div
+                          key={response.responseId}
+                          className="rounded-xl border border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50/80 px-3 py-2 sm:px-4 sm:py-3"
+                        >
+                          <ExpandableText text={response.content} />
 
-                            <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t border-emerald-200/70 pt-3">
-                              <span className="text-xs font-medium text-emerald-700">
-                                Phản hồi lúc:
-                              </span>
-                              <time className="text-xs font-semibold text-emerald-900">
-                                {formatDateTime(response.createdAt)}
-                              </time>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
+                          <p className="mt-1 text-right text-xs text-emerald-800">
+                            Phản hồi lúc:{" "}
+                            <time>{formatDateTime(response.createdAt)}</time>
+                          </p>
+                        </div>
+                      ))
                     ) : item.responseContent ? (
-                      <div className="mt-3 rounded-xl border border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50/80 p-4 sm:p-5">
-                        <p className="whitespace-pre-wrap break-words text-base font-semibold leading-7 text-slate-900 sm:text-lg">
-                          {item.responseContent}
-                        </p>
+                      <div className="rounded-xl border border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50/80 px-3 py-2 sm:px-4 sm:py-3">
+                        <ExpandableText text={item.responseContent} />
                       </div>
                     ) : (
-                      <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-sm font-bold text-amber-700">
-                          i
-                        </span>
-                        <p className="text-xs font-medium leading-5 text-amber-800 sm:text-sm">
-                          Chưa có phản hồi được công khai cho ý kiến này.
-                        </p>
-                      </div>
+                      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                        Chưa có phản hồi được công khai cho ý kiến này.
+                      </p>
                     )}
                   </div>
                 </article>
@@ -491,8 +470,8 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
                     aria-label={`Trang ${pageNumberValue}`}
                     className={`h-10 min-w-10 rounded-xl border px-3 text-sm font-semibold transition ${
                     isCurrentPage
-                        ? "border-teal-700 bg-teal-700 text-white"
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-teal-50"
+                        ? "border-primary bg-primary text-white"
+                        : "border-slate-300 bg-white text-slate-700 hover:bg-primary-light"
                     }`}
                 >
                     {pageNumberValue}

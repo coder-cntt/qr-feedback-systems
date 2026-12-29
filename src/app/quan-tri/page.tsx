@@ -117,10 +117,10 @@ export default async function AdminDashboardPage() {
     label: "Đang xử lý",
     value: stats?.IN_PROGRESS ?? 0,
     description: "Đang được giải quyết",
-    cardColor: "border-blue-200 bg-blue-50/70",
-    labelColor: "text-blue-800",
-    valueColor: "text-blue-700",
-    iconColor: "bg-blue-100 text-blue-700",
+    cardColor: "border-[#DCE4C8] bg-[#F5F7EF]",
+    labelColor: "text-[#35451A]",
+    valueColor: "text-primary",
+    iconColor: "bg-primary-light text-primary",
     icon: "◷",
   },
   {
@@ -293,13 +293,13 @@ export default async function AdminDashboardPage() {
       <section className="grid gap-4 sm:grid-cols-2">
         <Link
           href="/quan-tri/danh-sach"
-          className="group rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50 to-white p-5 shadow-sm transition hover:-translate-y-1 hover:border-blue-300 hover:shadow-md"
+          className="group rounded-2xl border border-[#DCE4C8] bg-gradient-to-br from-[#F0F2E6] to-white p-5 shadow-sm transition hover:-translate-y-1 hover:border-[#AAB785] hover:shadow-md"
         >
           <div className="flex items-center justify-between">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-xl text-blue-700">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary-light text-xl text-primary">
               ☷
             </span>
-            <span className="text-lg font-bold text-blue-600 transition group-hover:translate-x-1">
+            <span className="text-lg font-bold text-primary transition group-hover:translate-x-1">
               →
             </span>
           </div>
