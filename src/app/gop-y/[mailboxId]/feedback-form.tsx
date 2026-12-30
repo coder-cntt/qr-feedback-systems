@@ -94,7 +94,8 @@ export default function FeedbackForm({
           <p className="mt-2 text-sm leading-6 text-emerald-800">
             Hệ thống đã tiếp nhận ý kiến của bạn.
             Hãy lưu lại mã góp ý bên dưới để kiểm tra
-            trạng thái xử lý và phản hồi sau này.
+            trạng thái xử lý. Nội dung và phản hồi chỉ hiển thị
+            khi ý kiến đã được giải quyết và công khai.
           </p>
         </div>
 

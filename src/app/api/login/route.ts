@@ -24,7 +24,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          message: "Invalid request origin.",
+          message: "Nguồn yêu cầu không hợp lệ.",
         },
         { status: 403 }
       );
@@ -178,7 +178,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        message: "Không thể xử lý đăng nhập. Vui lòng thử lại.",
+        message: "Hệ thống đang gặp sự cố nên chưa thể đăng nhập. Vui lòng thử lại sau.",
       },
       { status: 500 }
     );

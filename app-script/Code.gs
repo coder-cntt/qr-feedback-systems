@@ -15,6 +15,92 @@ function safeSheetText(value) {
 
 
 /**
+ * Tạo lỗi có thể hiển thị cho người dùng.
+ * doPost() trả nguyên errorCode và message của lỗi này.
+ *
+ * Lỗi cấu hình/nội bộ (thiếu Sheet, thiếu cột...) vẫn dùng new Error():
+ * chi tiết chỉ được ghi vào log, không trả ra ngoài.
+ *
+ * errorCode: INVALID_INPUT, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT.
+ */
+function apiError_(errorCode, message) {
+  const error = new Error(message);
+  error.errorCode = errorCode;
+  return error;
+}
+
+
+/**
+ * Chuyển lỗi thành kết quả trả về cho Next.js.
+ */
+function toErrorResult_(error) {
+  if (error && error.errorCode) {
+    return {
+      success: false,
+      errorCode: error.errorCode,
+      message: error.message
+    };
+  }
+
+  const detail = String((error && error.message) || error);
+
+  console.error("doPost error:", detail, (error && error.stack) || "");
+
+  // LockService.waitLock() hết thời gian chờ.
+  if (/lock timeout|holding the lock/i.test(detail)) {
+    return {
+      success: false,
+      errorCode: "BUSY",
+      message: "Hệ thống đang bận xử lý yêu cầu khác. Vui lòng thử lại sau ít phút."
+    };
+  }
+
+  return {
+    success: false,
+    errorCode: "SYSTEM_ERROR",
+    message: "Hệ thống gặp sự cố khi xử lý yêu cầu. Vui lòng thử lại sau hoặc liên hệ quản trị viên."
+  };
+}
+
+
+/**
+ * Góp ý chỉ được công khai khi đã giải quyết và IsPublic = TRUE.
+ */
+function isFeedbackPublic_(status, isPublic) {
+  return (
+    String(status || "").trim().toUpperCase() === "RESOLVED" &&
+    (
+      isPublic === true ||
+      String(isPublic).trim().toUpperCase() === "TRUE"
+    )
+  );
+}
+
+
+/**
+ * Phiên bản cache của danh sách công khai.
+ * Đổi phiên bản để các kết quả cũ không còn được sử dụng.
+ */
+function getPublicFeedbackCacheVersion_() {
+  return CacheService.getScriptCache()
+    .get("PUBLIC_FEEDBACK_VERSION") || "0";
+}
+
+function invalidatePublicFeedbackCache_() {
+  try {
+    // Kết quả danh sách chỉ được cache 60 giây nên 10 phút là đủ.
+    CacheService.getScriptCache().put(
+      "PUBLIC_FEEDBACK_VERSION",
+      Utilities.getUuid(),
+      600
+    );
+  } catch (error) {
+    console.warn("Unable to invalidate public feedback cache:", error);
+  }
+}
+
+
+/**
  * Kiểm tra Apps Script có truy cập được Spreadsheet
  * và các Sheet cần thiết hay không.
  */
@@ -294,7 +380,7 @@ function listAdminMailboxes(input) {
  */
 function createMailbox(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new Error("Dữ liệu tạo hòm thư không hợp lệ.");
+    throw apiError_("INVALID_INPUT", "Dữ liệu tạo hòm thư không hợp lệ.");
   }
 
   const operator = requireActiveFeedbackOperator_(
@@ -306,23 +392,23 @@ function createMailbox(input) {
   const location = String(input.location || "").trim();
 
   if (!name) {
-    throw new Error("Vui lòng nhập tên hòm thư.");
+    throw apiError_("INVALID_INPUT", "Vui lòng nhập tên hòm thư.");
   }
 
   if (!location) {
-    throw new Error("Vui lòng nhập địa điểm hòm thư.");
+    throw apiError_("INVALID_INPUT", "Vui lòng nhập địa điểm hòm thư.");
   }
 
   if (name.length > 200) {
-    throw new Error("Tên hòm thư không được vượt quá 200 ký tự.");
+    throw apiError_("INVALID_INPUT", "Tên hòm thư không được vượt quá 200 ký tự.");
   }
 
   if (location.length > 300) {
-    throw new Error("Địa điểm không được vượt quá 300 ký tự.");
+    throw apiError_("INVALID_INPUT", "Địa điểm không được vượt quá 300 ký tự.");
   }
 
   if (description.length > 1000) {
-    throw new Error("Mô tả không được vượt quá 1000 ký tự.");
+    throw apiError_("INVALID_INPUT", "Mô tả không được vượt quá 1000 ký tự.");
   }
 
   const info = getMailboxManagementSheetInfo_();
@@ -378,7 +464,8 @@ function createMailbox(input) {
     const nextNumber = maxNumber + 1;
 
     if (nextNumber > 9999) {
-      throw new Error(
+      throw apiError_(
+        "CONFLICT",
         "Đã vượt quá số lượng mã Mailbox BOX9999."
       );
     }
@@ -388,7 +475,8 @@ function createMailbox(input) {
 
     // Kiểm tra trùng mã trước khi ghi.
     if (existingIds.has(mailboxId)) {
-      throw new Error(
+      throw apiError_(
+        "CONFLICT",
         "Mã Mailbox đã tồn tại. Vui lòng thử lại."
       );
     }
@@ -430,7 +518,7 @@ function createMailbox(input) {
  */
 function updateMailbox(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new Error("Dữ liệu cập nhật không hợp lệ.");
+    throw apiError_("INVALID_INPUT", "Dữ liệu cập nhật không hợp lệ.");
   }
 
   requireActiveFeedbackOperator_(input.actorUserId);
@@ -442,31 +530,31 @@ function updateMailbox(input) {
   const status = String(input.status || "").trim().toUpperCase();
 
   if (!mailboxId) {
-    throw new Error("Thiếu mã hòm thư.");
+    throw apiError_("INVALID_INPUT", "Thiếu mã hòm thư.");
   }
 
   if (!name) {
-    throw new Error("Vui lòng nhập tên hòm thư.");
+    throw apiError_("INVALID_INPUT", "Vui lòng nhập tên hòm thư.");
   }
 
   if (!location) {
-    throw new Error("Vui lòng nhập địa điểm hòm thư.");
+    throw apiError_("INVALID_INPUT", "Vui lòng nhập địa điểm hòm thư.");
   }
 
   if (!["ACTIVE", "INACTIVE"].includes(status)) {
-    throw new Error("Trạng thái hòm thư không hợp lệ.");
+    throw apiError_("INVALID_INPUT", "Trạng thái hòm thư không hợp lệ.");
   }
 
   if (name.length > 200) {
-    throw new Error("Tên hòm thư không được vượt quá 200 ký tự.");
+    throw apiError_("INVALID_INPUT", "Tên hòm thư không được vượt quá 200 ký tự.");
   }
 
   if (location.length > 300) {
-    throw new Error("Địa điểm không được vượt quá 300 ký tự.");
+    throw apiError_("INVALID_INPUT", "Địa điểm không được vượt quá 300 ký tự.");
   }
 
   if (description.length > 1000) {
-    throw new Error("Mô tả không được vượt quá 1000 ký tự.");
+    throw apiError_("INVALID_INPUT", "Mô tả không được vượt quá 1000 ký tự.");
   }
 
   const info = getMailboxManagementSheetInfo_();
@@ -481,7 +569,7 @@ function updateMailbox(input) {
     const lastRow = sheet.getLastRow();
 
     if (lastRow < 2) {
-      throw new Error("Không tìm thấy hòm thư.");
+      throw apiError_("NOT_FOUND", "Không tìm thấy hòm thư.");
     }
 
     const ids = sheet
@@ -493,7 +581,7 @@ function updateMailbox(input) {
     );
 
     if (foundIndex === -1) {
-      throw new Error("Không tìm thấy hòm thư cần cập nhật.");
+      throw apiError_("NOT_FOUND", "Không tìm thấy hòm thư cần cập nhật.");
     }
 
     const rowNumber = foundIndex + 2;
@@ -541,29 +629,29 @@ function updateMailbox(input) {
 function createFeedback(input) {
   // 1. Kiểm tra dữ liệu đầu vào
   if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new Error("Dữ liệu gửi lên không hợp lệ.");
+    throw apiError_("INVALID_INPUT", "Dữ liệu gửi lên không hợp lệ.");
   }
 
   const mailboxId = String(input.mailboxId || "").trim();
   const content = String(input.content || "").trim();
 
   if (!mailboxId) {
-    throw new Error("Thiếu mã hộp thư.");
+    throw apiError_("INVALID_INPUT", "Thiếu mã hộp thư.");
   }
 
   if (!content) {
-    throw new Error("Vui lòng nhập nội dung góp ý.");
+    throw apiError_("INVALID_INPUT", "Vui lòng nhập nội dung góp ý.");
   }
 
   if (content.length > 5000) {
-    throw new Error("Nội dung góp ý không được vượt quá 5000 ký tự.");
+    throw apiError_("INVALID_INPUT", "Nội dung góp ý không được vượt quá 5000 ký tự.");
   }
 
   // 2. Kiểm tra hộp thư
   const mailboxResult = getMailboxById(mailboxId);
 
   if (!mailboxResult || !mailboxResult.success || !mailboxResult.mailbox) {
-    throw new Error("Hộp thư không tồn tại.");
+    throw apiError_("NOT_FOUND", "Hộp thư không tồn tại.");
   }
 
   if (
@@ -571,7 +659,7 @@ function createFeedback(input) {
       .trim()
       .toUpperCase() !== "ACTIVE"
   ) {
-    throw new Error("Hộp thư hiện không tiếp nhận góp ý.");
+    throw apiError_("CONFLICT", "Hộp thư hiện không tiếp nhận góp ý.");
   }
 
   // 3. Kiểm tra Sheet và cấu trúc cột
@@ -1061,11 +1149,11 @@ function getFeedbackById(feedbackId) {
   const code = String(feedbackId || "").trim().toUpperCase();
 
   if (!code) {
-    throw new Error("Vui lòng nhập FeedbackID.");
+    throw apiError_("INVALID_INPUT", "Vui lòng nhập FeedbackID.");
   }
 
   if (code.length > 200) {
-    throw new Error("FeedbackID không hợp lệ.");
+    throw apiError_("INVALID_INPUT", "FeedbackID không hợp lệ.");
   }
 
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
@@ -1088,7 +1176,8 @@ function getFeedbackById(feedbackId) {
   if (feedbackData.length < 2) {
     return {
       success: false,
-      message: "Không tìm thấy góp ý."
+      errorCode: "NOT_FOUND",
+      message: "Không tìm thấy góp ý với mã tra cứu này."
     };
   }
 
@@ -1102,6 +1191,7 @@ function getFeedbackById(feedbackId) {
     "MailboxID",
     "Content",
     "Status",
+    "IsPublic",
     "CreatedAt",
     "UpdatedAt",
     "RespondedAt"
@@ -1134,13 +1224,44 @@ function getFeedbackById(feedbackId) {
   if (!feedbackRow) {
     return {
       success: false,
-      message: "Không tìm thấy góp ý với FeedbackID này."
+      errorCode: "NOT_FOUND",
+      message: "Không tìm thấy góp ý với mã tra cứu này."
     };
   }
 
   const foundFeedbackId = String(
     feedbackRow[feedbackIndex.FeedbackID]
   ).trim();
+
+  // Góp ý chưa công khai: chỉ trả tiến độ xử lý,
+  // không trả nội dung góp ý và phản hồi.
+  if (!isFeedbackPublic_(
+    feedbackRow[feedbackIndex.Status],
+    feedbackRow[feedbackIndex.IsPublic]
+  )) {
+    return {
+      success: true,
+      feedback: {
+        feedbackId: foundFeedbackId,
+        mailboxId: String(
+          feedbackRow[feedbackIndex.MailboxID] || ""
+        ),
+        isPublic: false,
+        content: "",
+        status: String(
+          feedbackRow[feedbackIndex.Status] || ""
+        ),
+        createdAt: toISOStringOrNull(
+          feedbackRow[feedbackIndex.CreatedAt]
+        ),
+        updatedAt: toISOStringOrNull(
+          feedbackRow[feedbackIndex.UpdatedAt]
+        ),
+        respondedAt: null,
+        responses: []
+      }
+    };
+  }
 
   // 4. Đọc phản hồi tương ứng
   const responseData = responseSheet.getDataRange().getValues();
@@ -1209,6 +1330,7 @@ function getFeedbackById(feedbackId) {
       mailboxId: String(
         feedbackRow[feedbackIndex.MailboxID] || ""
       ),
+      isPublic: true,
       content: String(
         feedbackRow[feedbackIndex.Content] || ""
       ),
@@ -1281,12 +1403,7 @@ function doPost(e) {
     return jsonResponse_(result);
 
   } catch (error) {
-    console.error("doPost error:", error.message);
-
-    return jsonResponse_({
-      success: false,
-      message: "Request processing failed."
-    });
+    return jsonResponse_(toErrorResult_(error));
   }
 }
 
@@ -1922,6 +2039,8 @@ function updateFeedbackStatus(input) {
       .setValue(now)
       .setNumberFormat("dd/MM/yyyy HH:mm:ss");
 
+    invalidatePublicFeedbackCache_();
+
     return {
       success: true,
       message: "Cập nhật trạng thái thành công.",
@@ -2015,11 +2134,6 @@ function getPublicResolvedFeedbacksUncached_(input) {
     return date ? date.toISOString() : null;
   }
 
-  function isTrue(value) {
-    return value === true ||
-      String(value).trim().toUpperCase() === "TRUE";
-  }
-
   const feedbacks = readSheet(feedbackSheet);
   const mailboxes = readSheet(mailboxSheet);
   const responses = readSheet(responseSheet);
@@ -2084,10 +2198,7 @@ function getPublicResolvedFeedbacksUncached_(input) {
 
   // Chỉ lấy ý kiến đã giải quyết và được phép công khai.
   const publicFeedbacks = feedbacks.filter(feedback => {
-    return (
-      String(feedback.Status || "").trim().toUpperCase() === "RESOLVED" &&
-      isTrue(feedback.IsPublic)
-    );
+    return isFeedbackPublic_(feedback.Status, feedback.IsPublic);
   });
 
   // Thống kê tổng thể, không phụ thuộc bộ lọc.
@@ -2220,6 +2331,7 @@ function getPublicResolvedFeedbacks(input) {
   const keyword = String(input.keyword || "").trim().toLowerCase();
 
   const cacheInput = JSON.stringify({
+    version: getPublicFeedbackCacheVersion_(),
     page: page,
     pageSize: pageSize,
     mailboxId: mailboxId,
@@ -2409,7 +2521,7 @@ function listAdminFeedbacks(input) {
   ];
 
   if (statusFilter && !allowedStatuses.includes(statusFilter)) {
-    throw new Error("Trạng thái lọc không hợp lệ.");
+    throw apiError_("INVALID_INPUT", "Trạng thái lọc không hợp lệ.");
   }
 
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
@@ -2676,7 +2788,7 @@ function requireActiveAdmin_(actorUserId) {
   const id = String(actorUserId || "").trim();
 
   if (!id) {
-    throw new Error("Missing actorUserId.");
+    throw apiError_("UNAUTHORIZED", "Thiếu thông tin người thực hiện. Vui lòng đăng nhập lại.");
   }
 
   const info = getUsersSheetInfo_();
@@ -2688,7 +2800,7 @@ function requireActiveAdmin_(actorUserId) {
   );
 
   if (matches.length !== 1) {
-    throw new Error("Admin account not found.");
+    throw apiError_("FORBIDDEN", "Không tìm thấy tài khoản quản trị của bạn.");
   }
 
   const user = matches[0];
@@ -2702,7 +2814,7 @@ function requireActiveAdmin_(actorUserId) {
     .toUpperCase();
 
   if (role !== "ADMIN" || status !== "ACTIVE") {
-    throw new Error("Admin permission denied.");
+    throw apiError_("FORBIDDEN", "Tài khoản không hoạt động hoặc không có quyền ADMIN.");
   }
 
   return {
@@ -2717,7 +2829,7 @@ function requireActiveFeedbackOperator_(actorUserId) {
   const id = String(actorUserId || "").trim();
 
   if (!id) {
-    throw new Error("Missing actorUserId.");
+    throw apiError_("UNAUTHORIZED", "Thiếu thông tin người thực hiện. Vui lòng đăng nhập lại.");
   }
 
   const info = getUsersSheetInfo_();
@@ -2729,7 +2841,7 @@ function requireActiveFeedbackOperator_(actorUserId) {
   );
 
   if (matches.length !== 1) {
-    throw new Error("Feedback operator account not found.");
+    throw apiError_("FORBIDDEN", "Không tìm thấy tài khoản của bạn trong hệ thống.");
   }
 
   const user = matches[0];
@@ -2746,7 +2858,7 @@ function requireActiveFeedbackOperator_(actorUserId) {
     status !== "ACTIVE" ||
     !["ADMIN", "STAFF"].includes(role)
   ) {
-    throw new Error("Feedback operator permission denied.");
+    throw apiError_("FORBIDDEN", "Tài khoản không hoạt động hoặc không có quyền thực hiện.");
   }
 
   return {
@@ -2844,13 +2956,14 @@ function createStaff(input) {
   const passwordHash = String(input.passwordHash || "");
 
   if (!/^[a-z0-9._-]{3,50}$/.test(username)) {
-    throw new Error(
+    throw apiError_(
+      "INVALID_INPUT",
       "Username phải có 3-50 ký tự, chỉ gồm chữ thường, số, dấu chấm, gạch dưới hoặc gạch ngang."
     );
   }
 
   if (!fullName || fullName.length > 150) {
-    throw new Error("Họ tên không hợp lệ.");
+    throw apiError_("INVALID_INPUT", "Họ tên không hợp lệ.");
   }
 
   if (!isValidScryptHash_(passwordHash)) {
@@ -2876,7 +2989,7 @@ function createStaff(input) {
     );
 
     if (duplicate) {
-      throw new Error("Username đã tồn tại.");
+      throw apiError_("CONFLICT", "Username đã tồn tại.");
     }
 
     const now = new Date();
@@ -2940,7 +3053,7 @@ function resetUserPassword(input) {
   const passwordHash = String(input.passwordHash || "");
 
   if (!targetUserId) {
-    throw new Error("Missing userId.");
+    throw apiError_("INVALID_INPUT", "Thiếu mã tài khoản.");
   }
 
   if (!isValidScryptHash_(passwordHash)) {
@@ -2969,7 +3082,7 @@ function resetUserPassword(input) {
     });
 
     if (matches.length !== 1) {
-      throw new Error("Không tìm thấy tài khoản hoặc UserID bị trùng.");
+      throw apiError_("NOT_FOUND", "Không tìm thấy tài khoản hoặc UserID bị trùng.");
     }
 
     const rowNumber = matches[0];
@@ -3006,11 +3119,11 @@ function updateUserStatus(input) {
     .toUpperCase();
 
   if (!targetUserId) {
-    throw new Error("Missing userId.");
+    throw apiError_("INVALID_INPUT", "Thiếu mã tài khoản.");
   }
 
   if (!["ACTIVE", "INACTIVE"].includes(newStatus)) {
-    throw new Error("Trạng thái tài khoản không hợp lệ.");
+    throw apiError_("INVALID_INPUT", "Trạng thái tài khoản không hợp lệ.");
   }
 
   const lock = LockService.getScriptLock();
@@ -3039,7 +3152,7 @@ function updateUserStatus(input) {
     });
 
     if (matches.length !== 1) {
-      throw new Error("Không tìm thấy tài khoản hoặc UserID bị trùng.");
+      throw apiError_("NOT_FOUND", "Không tìm thấy tài khoản hoặc UserID bị trùng.");
     }
 
     const target = matches[0];
@@ -3056,7 +3169,8 @@ function updateUserStatus(input) {
       ).length;
 
       if (activeAdminCount <= 1) {
-        throw new Error(
+        throw apiError_(
+          "CONFLICT",
           "Không thể khóa ADMIN cuối cùng đang hoạt động."
         );
       }
@@ -3433,6 +3547,8 @@ function updateFeedbackVisibility(input) {
         .setNumberFormat("dd/MM/yyyy HH:mm:ss");
     }
 
+    invalidatePublicFeedbackCache_();
+
     return {
       success: true,
       feedbackId: feedbackId,
@@ -3474,6 +3590,7 @@ function getMailboxById(mailboxId) {
   if (lastRow < 2) {
     return {
       success: false,
+      errorCode: "NOT_FOUND",
       message: "Hòm thư không tồn tại."
     };
   }
@@ -3505,6 +3622,7 @@ function getMailboxById(mailboxId) {
 
   return {
     success: false,
+    errorCode: "NOT_FOUND",
     message: "Không tìm thấy hòm thư."
   };
 }

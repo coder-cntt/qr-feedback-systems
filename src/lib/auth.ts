@@ -14,6 +14,7 @@ const SESSION_COOKIE_NAME = "qr_feedback_session";
 
 type AppsScriptAuthResponse = {
   success: boolean;
+  errorCode?: string;
   message?: string;
   user?: {
     userId: string;
@@ -58,6 +59,12 @@ export async function authenticateCredentials(
       username: normalizedUsername,
     }
   );
+
+  // Lỗi hệ thống không phải là sai mật khẩu:
+  // không báo sai thông tin và không tính lượt đăng nhập sai.
+  if (!result.success && result.errorCode) {
+    throw new Error(`Authentication lookup failed: ${result.errorCode}`);
+  }
 
   if (
     !result.success ||
