@@ -106,6 +106,7 @@ export default function AdminUsersManager() {
       setUsername("");
       setFullName("");
       setPassword("");
+      setUnitId("");
       showSnackbar(`Đã tạo tài khoản ${username.trim()}.`);
 
       await loadUsers();
@@ -156,8 +157,6 @@ export default function AdminUsersManager() {
 
   async function handleChangeUnit(user: User, nextUnitId: string) {
     setSubmitting(true);
-    setError("");
-    setMessage("");
 
     try {
       const result = await requestApi(
@@ -168,11 +167,12 @@ export default function AdminUsersManager() {
         }
       );
 
-      setMessage(result.message || "Đã cập nhật đơn vị.");
+      showSnackbar(result.message || "Đã cập nhật đơn vị.");
       await loadUsers();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Không thể cập nhật đơn vị."
+      showSnackbar(
+        err instanceof Error ? err.message : "Không thể cập nhật đơn vị.",
+        "error"
       );
     } finally {
       setSubmitting(false);
@@ -369,7 +369,7 @@ export default function AdminUsersManager() {
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full text-left text-sm sm:min-w-[650px]">
+            <table className="w-full text-left text-sm sm:min-w-[820px]">
               <thead className="admin-table-head hidden sm:table-header-group">
                 <tr>
                   <th className="px-3 py-3">Tài khoản</th>
@@ -395,6 +395,38 @@ export default function AdminUsersManager() {
                     <td className="block px-1 py-1 sm:table-cell sm:px-3 sm:py-3">
                       <span className="text-slate-500 sm:hidden">Vai trò: </span>
                       {user.role}
+                    </td>
+
+                    <td className="block px-1 py-1 sm:table-cell sm:px-3 sm:py-3">
+                      <span className="text-slate-500 sm:hidden">Đơn vị: </span>
+                      {user.role === "ADMIN" ? (
+                        "Tất cả đơn vị"
+                      ) : (
+                        <select
+                          aria-label={`Đơn vị của ${user.username}`}
+                          value={user.unitId || ""}
+                          disabled={submitting}
+                          onChange={(event) =>
+                            void handleChangeUnit(user, event.target.value)
+                          }
+                          className="min-h-11 w-full min-w-36 rounded-lg border border-slate-300 bg-white px-2 py-2 text-base sm:text-sm"
+                        >
+                          <option value="">Chưa gán</option>
+                          {user.unitId &&
+                            !activeUnits.some(
+                              (unit) => unit.unitId === user.unitId
+                            ) && (
+                              <option value={user.unitId}>
+                                {user.unitName || user.unitId}
+                              </option>
+                            )}
+                          {activeUnits.map((unit) => (
+                            <option key={unit.unitId} value={unit.unitId}>
+                              {unit.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </td>
 
                     <td className="block px-1 py-1 sm:table-cell sm:px-3 sm:py-3">

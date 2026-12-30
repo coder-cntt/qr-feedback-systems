@@ -162,7 +162,7 @@ Tạo một Spreadsheet dành riêng cho hệ thống. Có thể tải file mẫ
 | Sheet | Các cột |
 |---|---|
 | `Mailboxes` | MailboxID, Name, Description, Location, Status |
-| `Feedbacks` | FeedbackID, MailboxID, Content, Status, IsPublic, CreatedAt, UpdatedAt, RespondedAt, AssignedUnitID |
+| `Feedbacks` | FeedbackID, MailboxID, Content, Status, IsPublic, CreatedAt, UpdatedAt, RespondedAt, AssignedUnitID; các cột SenderName, SenderPhone, SenderRank, SenderUnit được tự thêm khi có góp ý mới |
 | `Responses` | ResponseID, FeedbackID, AdminID, Content, CreatedAt |
 | `Users` | UserID, Username, PasswordHash, FullName, Role, Status, CreatedAt, UnitID |
 | `StatusHistory` | HistoryID, FeedbackID, OldStatus, NewStatus, ChangedBy, Note, CreatedAt |

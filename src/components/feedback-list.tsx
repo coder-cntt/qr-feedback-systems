@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   useCallback,
   useEffect,
@@ -10,7 +11,13 @@ import {
 } from "react";
 
 import AssignUnitForm from "@/components/assign-unit-form";
+import { FEEDBACK_UPDATED_EVENT } from "@/components/pending-feedback-notice";
+import { useSnackbar } from "@/components/snackbar";
 import { useUnits } from "@/lib/admin-client";
+import {
+  getFeedbackStatusClass,
+  getFeedbackStatusLabel,
+} from "@/lib/feedback-status";
 
 type FeedbackItem = {
   feedbackId: string;
@@ -54,32 +61,6 @@ const STATUS_OPTIONS = [
   { value: "REJECTED", label: "Đã từ chối" },
 ];
 
-const STATUS_LABELS: Record<string, string> = {
-  NEW: "Mới tiếp nhận",
-  IN_PROGRESS: "Đang xử lý",
-  RESOLVED: "Đã giải quyết",
-  REJECTED: "Đã từ chối",
-};
-
-function statusClass(status: string) {
-  switch (status) {
-    case "RESOLVED":
-      return "border border-emerald-200 bg-emerald-50 text-emerald-700";
-
-    case "IN_PROGRESS":
-      return "border border-blue-200 bg-blue-50 text-blue-700";
-
-    case "REJECTED":
-      return "border border-red-200 bg-red-50 text-red-700";
-
-    case "RECEIVED":
-      return "border border-indigo-200 bg-indigo-50 text-indigo-700";
-
-    default:
-      return "border border-amber-200 bg-amber-50 text-amber-800";
-  }
-}
-
 function formatDate(value: string | null) {
   if (!value) return "Chưa có thông tin";
 
@@ -97,22 +78,38 @@ function formatDate(value: string | null) {
 }
 
 type FeedbackListProps = {
-  initialUnit: string;
   isAdmin: boolean;
 };
 
 export default function FeedbackList({
-  initialUnit,
   isAdmin,
 }: FeedbackListProps) {
   const { units } = useUnits();
-  const [unit, setUnit] = useState(initialUnit);
-  const [message, setMessage] = useState("");
+  const { snackbar, showSnackbar } = useSnackbar();
   const [items, setItems] = useState<FeedbackItem[]>([]);
   const [keyword, setKeyword] = useState("");
   const [appliedKeyword, setAppliedKeyword] = useState("");
-  const [status, setStatus] = useState("");
+
+  // Bộ lọc nằm trên URL để các thông báo có thể dẫn thẳng tới.
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const requestedStatus = searchParams.get("status") || "";
+  const status = STATUS_OPTIONS.some((item) => item.value === requestedStatus)
+    ? requestedStatus
+    : "";
+
+  // STAFF mặc định xem góp ý của đơn vị mình; "unit=" là tất cả đơn vị.
+  const unit = searchParams.get("unit") ?? (isAdmin ? "" : "MINE");
+  const filters = new URLSearchParams({ status, unit }).toString();
+
   const [page, setPage] = useState(1);
+  const [pageFilters, setPageFilters] = useState(filters);
+
+  // Đổi bộ lọc thì quay về trang đầu.
+  if (pageFilters !== filters) {
+    setPageFilters(filters);
+    setPage(1);
+  }
 
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -198,9 +195,13 @@ export default function FeedbackList({
     setAppliedKeyword(keyword.trim());
   }
 
-  function handleStatusChange(value: string) {
-    setStatus(value);
-    setPage(1);
+  function handleFilterChange(name: "status" | "unit", value: string) {
+    const params = new URLSearchParams({ status, unit });
+    params.set(name, value);
+
+    router.replace(`/quan-tri/danh-sach?${params.toString()}`, {
+      scroll: false,
+    });
   }
 
   return (
@@ -211,7 +212,7 @@ export default function FeedbackList({
           Danh sách góp ý
         </h2>
 
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-600">
           Theo dõi, tìm kiếm và quản lý các ý kiến được gửi đến hệ thống.
         </p>
       </div>
@@ -250,7 +251,7 @@ export default function FeedbackList({
               }
               placeholder="Nhập FeedbackID, nội dung hoặc hòm thư..."
               maxLength={200}
-              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm"
             />
           </div>
 
@@ -266,9 +267,9 @@ export default function FeedbackList({
               id="feedbackStatus"
               value={status}
               onChange={(event) =>
-                handleStatusChange(event.target.value)
+                handleFilterChange("status", event.target.value)
               }
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm"
             >
               {STATUS_OPTIONS.map((option) => (
                 <option
@@ -292,11 +293,10 @@ export default function FeedbackList({
             <select
               id="feedbackUnit"
               value={unit}
-              onChange={(event) => {
-                setUnit(event.target.value);
-                setPage(1);
-              }}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              onChange={(event) =>
+                handleFilterChange("unit", event.target.value)
+              }
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm"
             >
               <option value="">Tất cả đơn vị</option>
               {!isAdmin && <option value="MINE">Đơn vị của tôi</option>}
@@ -320,12 +320,6 @@ export default function FeedbackList({
           </div>
         </form>
       </section>
-
-      {message && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700">
-          {message}
-        </div>
-      )}
 
       {/* Thông báo lỗi */}
       {error && (
@@ -401,9 +395,9 @@ export default function FeedbackList({
                       </h4>
 
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-medium ${statusClass(item.status)}`}
+                        className={`rounded-full border px-3 py-1 text-xs font-medium ${getFeedbackStatusClass(item.status)}`}
                       >
-                        {STATUS_LABELS[item.status] || item.status}
+                        {getFeedbackStatusLabel(item.status)}
                       </span>
 
                       <span
@@ -421,7 +415,7 @@ export default function FeedbackList({
                       {item.content}
                     </p>
 
-                    <div className="mt-3 flex flex-col gap-1 text-xs text-slate-400 sm:flex-row sm:flex-wrap sm:gap-x-4">
+                    <div className="mt-3 flex flex-col gap-1 text-xs text-slate-600 sm:flex-row sm:flex-wrap sm:gap-x-4">
                       <span className="break-all">
                         Mã: {item.feedbackId}
                       </span>
@@ -450,7 +444,10 @@ export default function FeedbackList({
                           currentUnitId=""
                           units={units}
                           onDone={(text) => {
-                            setMessage(text);
+                            showSnackbar(text);
+                            window.dispatchEvent(
+                              new Event(FEEDBACK_UPDATED_EVENT)
+                            );
                             void loadFeedbacks();
                           }}
                         />
@@ -460,7 +457,7 @@ export default function FeedbackList({
 
                   <div className="flex shrink-0 items-center">
                     <Link
-                      href={`/quan-tri/chi-tiet/${encodeURIComponent(item.feedbackId)}`}
+                      href={`/quan-tri/chi-tiet/${encodeURIComponent(item.feedbackId)}?${filters}`}
                       className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white sm:w-auto"
                     >
                       Xem chi tiết
@@ -509,6 +506,8 @@ export default function FeedbackList({
           </div>
         )}
       </section>
+
+      {snackbar}
     </div>
   );
 }

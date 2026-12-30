@@ -102,7 +102,7 @@ export default async function FeedbackPage({
             {[
               "Nhập nội dung góp ý",
               "Lưu lại mã tra cứu sau khi gửi",
-              "Dùng mã để xem phản hồi tại trang Tra cứu",
+              "Dùng mã để theo dõi trạng thái tại trang Tra cứu",
             ].map((step, index) => (
               <li key={step} className="flex items-center gap-3">
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 font-bold text-lime-200">
@@ -119,12 +119,11 @@ export default async function FeedbackPage({
           {!mailbox ? (
             <div className="space-y-2 rounded-2xl border border-red-200 bg-red-50 p-5">
               <h2 className="font-semibold text-red-700">
-                Hòm thư không khả dụng
+                {errorTitle}
               </h2>
 
               <p className="text-sm text-red-700">
-                Hòm thư không tồn tại, đã ngừng hoạt động
-                hoặc hệ thống chưa thể tải thông tin.
+                {errorMessage}
               </p>
             </div>
           ) : (

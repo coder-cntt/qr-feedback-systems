@@ -51,6 +51,13 @@ type FeedbackHistory = {
   createdAt: string | null;
 };
 
+type Sender = {
+  name: string;
+  phone: string;
+  rank: string;
+  unit: string;
+};
+
 type AssignmentHistory = {
   historyId: string;
   fromUnitName: string;
@@ -67,6 +74,7 @@ type DetailResult = {
   responses?: FeedbackResponse[];
   history?: FeedbackHistory[];
   assignments?: AssignmentHistory[];
+  sender?: Sender | null;
 };
 
 const STATUS_OPTIONS = [
@@ -108,10 +116,8 @@ export default function FeedbackDetailPage() {
   const feedbackId = params.id;
 
   // Giữ bộ lọc khi quay lại danh sách.
-  const listStatus = useSearchParams().get("status");
-  const listHref = listStatus
-    ? `/quan-tri/danh-sach?status=${encodeURIComponent(listStatus)}`
-    : "/quan-tri/danh-sach";
+  const listQuery = useSearchParams().toString();
+  const listHref = `/quan-tri/danh-sach${listQuery ? `?${listQuery}` : ""}`;
 
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [responses, setResponses] = useState<FeedbackResponse[]>([]);
@@ -156,6 +162,7 @@ export default function FeedbackDetailPage() {
       setResponses(result.responses || []);
       setHistory(result.history || []);
       setAssignments(result.assignments || []);
+      setSender(result.sender || null);
       setNewStatus(result.feedback.status);
     } catch (err) {
       setError(
@@ -575,7 +582,8 @@ export default function FeedbackDetailPage() {
               showNote
               onDone={async (message) => {
                 await loadDetail();
-                setSuccess(message);
+                showSnackbar(message);
+                window.dispatchEvent(new Event(FEEDBACK_UPDATED_EVENT));
               }}
             />
           ) : (

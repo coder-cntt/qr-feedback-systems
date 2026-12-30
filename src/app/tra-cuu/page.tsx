@@ -192,53 +192,39 @@ export default function LookupPage() {
                 </div>
               </div>
 
-              <div className="public-feedback-content mt-5">
-                <p className="text-sm font-medium text-slate-600">
-                  Nội dung góp ý
-                </p>
+              {feedback.isPublic ? (
+                <div className="public-feedback-content mt-5">
+                  <p className="text-sm font-medium text-slate-600">
+                    Nội dung góp ý
+                  </p>
 
-                <p className="mt-2 whitespace-pre-wrap break-words leading-7 text-slate-800">
-                  {feedback.content}
+                  <p className="mt-2 whitespace-pre-wrap break-words leading-7 text-slate-800">
+                    {feedback.content}
+                  </p>
+                </div>
+              ) : (
+                <p className="mt-5 rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-600">
+                  Ý kiến này chưa được công khai nên hệ thống chỉ hiển thị
+                  trạng thái xử lý.
                 </p>
-              </div>
+              )}
             </div>
           </section>
 
-          <section className="public-panel">
-            <div className="public-panel-heading">
-              <h2 className="text-xl font-extrabold text-emerald-900">
-                Phản hồi từ đơn vị tiếp nhận
-              </h2>
-            </div>
-
-            {feedback.responses.length === 0 ? (
-              <p className="m-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600 sm:m-6">
-                Chưa có phản hồi. Vui lòng quay lại kiểm tra sau.
-              </p>
-            ) : (
-              <div className="space-y-4 p-4 sm:p-6">
-                {feedback.responses.map((response) => (
-                  <div
-                    key={response.responseId}
-                    className="public-response-content"
-                  >
-                    <p className="whitespace-pre-wrap break-words leading-7 text-slate-800">
-                      {response.content}
-                    </p>
-
-                    <p className="mt-3 text-xs text-slate-600">
-                      {formatDate(response.createdAt)}
-                    </p>
-                  </div>
-                ))}
+          {feedback.isPublic && (
+            <section className="public-panel">
+              <div className="public-panel-heading">
+                <h2 className="text-xl font-extrabold text-emerald-900">
+                  Phản hồi từ đơn vị tiếp nhận
+                </h2>
               </div>
 
               {feedback.responses.length === 0 ? (
-                <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
+                <p className="m-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600 sm:m-6">
                   Chưa có phản hồi. Vui lòng quay lại kiểm tra sau.
                 </p>
               ) : (
-                <div className="mt-5 space-y-4">
+                <div className="space-y-4 p-4 sm:p-6">
                   {feedback.responses.map((response) => (
                     <div
                       key={response.responseId}
@@ -248,7 +234,7 @@ export default function LookupPage() {
                         {response.content}
                       </p>
 
-                      <p className="mt-3 text-xs text-slate-500">
+                      <p className="mt-3 text-xs text-slate-600">
                         {formatDate(response.createdAt)}
                       </p>
                     </div>

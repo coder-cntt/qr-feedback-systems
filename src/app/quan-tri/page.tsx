@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { callAppsScript } from "@/lib/app-script";
+import { getCurrentUser } from "@/lib/auth";
 import {
   getFeedbackStatusClass,
   getFeedbackStatusLabel,
