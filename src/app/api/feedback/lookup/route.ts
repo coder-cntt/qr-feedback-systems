@@ -2,14 +2,17 @@
 import { createHash } from "node:crypto";
 import { connection, NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
+import { getErrorStatus } from "@/lib/api-error";
 import { callAppsScript } from "@/lib/app-script";
 
 type LookupResult = {
   success: boolean;
   message?: string;
+  errorCode?: string;
   feedback?: {
     feedbackId: string;
     mailboxId: string;
+    isPublic?: boolean;
     content: string;
     status: string;
     createdAt: string | null;
@@ -182,13 +185,23 @@ export async function POST(request: Request) {
           success: false,
           message: result.message || "Không tìm thấy góp ý.",
         },
-        { status: 404 }
+        { status: getErrorStatus(result.errorCode, 404) }
       );
     }
 
+    // Chỉ trả nội dung và phản hồi khi Apps Script xác nhận
+    // góp ý đã công khai.
+    const isPublic = result.feedback.isPublic === true;
+
     return NextResponse.json({
       success: true,
-      feedback: result.feedback,
+      feedback: {
+        ...result.feedback,
+        isPublic,
+        content: isPublic ? result.feedback.content : "",
+        respondedAt: isPublic ? result.feedback.respondedAt : null,
+        responses: isPublic ? result.feedback.responses : [],
+      },
     });
   } catch (error) {
     unstable_rethrow(error);

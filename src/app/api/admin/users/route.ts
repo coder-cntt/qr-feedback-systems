@@ -9,6 +9,7 @@ import { unstable_rethrow } from "next/navigation";
 
 import { requireAdminUser } from "@/lib/auth";
 import { hashPassword } from "@/lib/security";
+import { getErrorStatus } from "@/lib/api-error";
 import { callAppsScript } from "@/lib/app-script";
 
 type UserItem = {
@@ -23,12 +24,14 @@ type UserItem = {
 type AppsScriptUsersResponse = {
   success: boolean;
   message?: string;
+  errorCode?: string;
   users?: UserItem[];
 };
 
 type AppsScriptCreateResponse = {
   success: boolean;
   message?: string;
+  errorCode?: string;
   user?: UserItem;
 };
 
@@ -73,7 +76,7 @@ export async function GET() {
           success: false,
           message: result.message || "Không thể tải danh sách tài khoản.",
         },
-        { status: 403 }
+        { status: getErrorStatus(result.errorCode, 403) }
       );
     }
 
@@ -125,7 +128,7 @@ export async function POST(request: NextRequest) {
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
-        { success: false, message: "Invalid request origin." },
+        { success: false, message: "Nguồn yêu cầu không hợp lệ." },
         { status: 403 }
       );
     }
@@ -218,7 +221,7 @@ export async function POST(request: NextRequest) {
           success: false,
           message: result.message || "Không thể tạo tài khoản.",
         },
-        { status: 400 }
+        { status: getErrorStatus(result.errorCode, 400) }
       );
     }
 

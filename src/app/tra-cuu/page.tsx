@@ -6,6 +6,7 @@ import { FormEvent, useState } from "react";
 type FeedbackLookup = {
   feedbackId: string;
   mailboxId: string;
+  isPublic: boolean;
   content: string;
   status: string;
   createdAt: string | null;
@@ -106,7 +107,8 @@ export default function LookupPage() {
 
         <p className="mt-2 text-sm leading-6 text-slate-600">
           Nhập mã tra cứu được cấp sau khi gửi ý kiến để theo dõi
-          trạng thái xử lý và phản hồi từ đơn vị tiếp nhận.
+          trạng thái xử lý. Nội dung và phản hồi chỉ hiển thị khi
+          ý kiến đã được giải quyết và công khai.
         </p>
 
         <form onSubmit={handleLookup} className="mt-5 space-y-3">
@@ -191,47 +193,56 @@ export default function LookupPage() {
             </div>
             
 
-            <div className="public-feedback-content mt-5 break-words whitespace-pre-wrap leading-8">
-              <p className="text-sm font-medium text-slate-500">
-                Nội dung góp ý
-              </p>
+            {feedback.isPublic ? (
+              <div className="public-feedback-content mt-5 break-words whitespace-pre-wrap leading-8">
+                <p className="text-sm font-medium text-slate-500">
+                  Nội dung góp ý
+                </p>
 
-              <p className="mt-2 whitespace-pre-wrap break-words leading-7 text-slate-800">
-                {feedback.content}
-              </p>
-            </div>
-          </section>
-
-          <section className="public-panel">
-            <div className="public-panel-heading">
-              <h2 className="text-xl font-extrabold text-emerald-900">
-                Phản hồi từ đơn vị tiếp nhận
-              </h2>
-            </div>
-
-            {feedback.responses.length === 0 ? (
-              <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
-                Chưa có phản hồi. Vui lòng quay lại kiểm tra sau.
-              </p>
-            ) : (
-              <div className="mt-5 space-y-4">
-                {feedback.responses.map((response) => (
-                  <div
-                    key={response.responseId}
-                    className="public-response-content"
-                  >
-                    <p className="whitespace-pre-wrap break-words leading-7 text-slate-800">
-                      {response.content}
-                    </p>
-
-                    <p className="mt-3 text-xs text-slate-500">
-                      {formatDate(response.createdAt)}
-                    </p>
-                  </div>
-                ))}
+                <p className="mt-2 whitespace-pre-wrap break-words leading-7 text-slate-800">
+                  {feedback.content}
+                </p>
               </div>
+            ) : (
+              <p className="m-4 rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-600 sm:m-6">
+                Ý kiến này chưa được công khai nên hệ thống chỉ hiển thị
+                trạng thái xử lý.
+              </p>
             )}
           </section>
+
+          {feedback.isPublic && (
+            <section className="public-panel">
+              <div className="public-panel-heading">
+                <h2 className="text-xl font-extrabold text-emerald-900">
+                  Phản hồi từ đơn vị tiếp nhận
+                </h2>
+              </div>
+
+              {feedback.responses.length === 0 ? (
+                <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
+                  Chưa có phản hồi. Vui lòng quay lại kiểm tra sau.
+                </p>
+              ) : (
+                <div className="mt-5 space-y-4">
+                  {feedback.responses.map((response) => (
+                    <div
+                      key={response.responseId}
+                      className="public-response-content"
+                    >
+                      <p className="whitespace-pre-wrap break-words leading-7 text-slate-800">
+                        {response.content}
+                      </p>
+
+                      <p className="mt-3 text-xs text-slate-500">
+                        {formatDate(response.createdAt)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
         </div>
       )}
     </div>

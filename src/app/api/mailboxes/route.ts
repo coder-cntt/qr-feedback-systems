@@ -19,6 +19,11 @@ export async function GET(request: Request) {
       "listActiveMailboxes"
     );
 
+    // Khi có lỗi, Apps Script trả object { success: false } thay vì mảng.
+    if (!Array.isArray(mailboxes)) {
+      throw new Error("Apps Script did not return a mailbox list.");
+    }
+
     return NextResponse.json({
       success: true,
       mailboxes,
@@ -31,7 +36,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         success: false,
-        message: "Unable to load mailboxes.",
+        message: "Không thể tải danh sách hòm thư. Vui lòng thử lại sau.",
       },
       { status: 502 }
     );

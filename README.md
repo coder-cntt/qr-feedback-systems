@@ -18,7 +18,8 @@
 - Xem các hòm thư đang hoạt động.
 - Gửi ý kiến đóng góp qua biểu mẫu hoặc đường dẫn từ mã QR.
 - Nhận mã `FeedbackID` để tra cứu tiến độ.
-- Tra cứu nội dung góp ý và phản hồi từ bộ phận xử lý.
+- Tra cứu trạng thái xử lý bằng `FeedbackID`.
+- Chỉ xem được nội dung góp ý và phản hồi khi góp ý đã `RESOLVED` và được công khai; góp ý chưa công khai chỉ hiển thị mã, hòm thư, trạng thái và thời gian.
 
 ### Người xem góp ý công khai
 - Xem danh sách góp ý đã được giải quyết và được đánh dấu công khai.
@@ -32,13 +33,20 @@
 - Cập nhật trạng thái, phản hồi và quản lý việc công khai góp ý.
 - Quản lý tài khoản (chỉ ADMIN).
 
-Quy trình trạng thái góp ý:
+Trạng thái góp ý:
 
-`NEW → IN_PROGRESS → RESOLVED` hoặc `REJECTED`.
+| Trạng thái | Ý nghĩa |
+|---|---|
+| `NEW` | Mới tiếp nhận (mặc định khi tạo) |
+| `IN_PROGRESS` | Đang xử lý |
+| `RESOLVED` | Đã giải quyết |
+| `REJECTED` | Từ chối xử lý |
+
+ADMIN và STAFF có thể chuyển góp ý giữa **bất kỳ** trạng thái nào, không bắt buộc theo thứ tự. Mỗi lần thay đổi được ghi vào sheet `StatusHistory`. Nếu góp ý đang công khai bị chuyển khỏi `RESOLVED`, góp ý sẽ không còn hiển thị công khai.
 
 Vai trò:
 - **ADMIN:** quản lý hệ thống, hòm thư, tài khoản và góp ý.
-- **STAFF:** xử lý và quản lý góp ý theo quyền được cấp; không truy cập chức năng quản lý tài khoản.
+- **STAFF:** quản lý hòm thư và góp ý; không truy cập chức năng quản lý tài khoản.
 
 ## 3. Kiến trúc tổng quan
 
@@ -83,7 +91,7 @@ npm install
 
 ### Bước 3: Tạo biến môi trường
 
-Tạo file `.env.local` tại thư mục gốc:
+Sao chép `env.example` thành `.env.local` tại thư mục gốc rồi điền giá trị thật:
 
 ```env
 APPS_SCRIPT_WEB_APP_URL=https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec
@@ -139,20 +147,32 @@ Google Sheets là nơi lưu dữ liệu; Google Apps Script cung cấp các API 
 
 ### Bước 1: Chuẩn bị Google Sheets
 
-Tạo hoặc sử dụng Spreadsheet dành riêng cho hệ thống. Các tên Sheet và tiêu đề cột phải đúng với cấu hình mà mã Apps Script yêu cầu. Không tự ý đổi tên Sheet hoặc cột nếu chưa cập nhật mã tương ứng.
+Tạo một Spreadsheet dành riêng cho hệ thống. Có thể tải file mẫu `app-script/QR_Feedback_Database_example.xlsx` lên Google Drive và chuyển thành Google Sheets; file đã có sẵn các sheet và tiêu đề cột cần thiết:
+
+| Sheet | Các cột |
+|---|---|
+| `Mailboxes` | MailboxID, Name, Description, Location, Status |
+| `Feedbacks` | FeedbackID, MailboxID, Content, Status, IsPublic, CreatedAt, UpdatedAt, RespondedAt |
+| `Responses` | ResponseID, FeedbackID, AdminID, Content, CreatedAt |
+| `Users` | UserID, Username, PasswordHash, FullName, Role, Status, CreatedAt |
+| `StatusHistory` | HistoryID, FeedbackID, OldStatus, NewStatus, ChangedBy, Note, CreatedAt |
+
+Không đổi tên sheet hoặc cột nếu chưa cập nhật mã tương ứng.
 
 ### Bước 2: Chuẩn bị mã nguồn Apps Script
 
-Mã Apps Script hiện được quản lý riêng với repository Next.js. Repository này **chưa chứa bản `Code.gs` đã được xác nhận đồng bộ với deployment đang hoạt động**.
+Mã Apps Script nằm trong thư mục `app-script/`:
 
-Vì vậy, khi cài đặt một bản mới:
+- `Config.gs`: tên các sheet, phiên bản và múi giờ.
+- `Code.gs`: toàn bộ API backend.
 
-1. Nhận bản `Code.gs` chính xác từ người quản lý dự án.
-2. Mở Apps Script gắn với Spreadsheet và đưa mã nguồn vào project.
-3. Kiểm tra cấu hình Spreadsheet và các Sheet cần thiết.
-4. Cấu hình Script Property theo hướng dẫn bên dưới.
+Các bước cài đặt:
 
-Không sử dụng một bản `Code.gs` cũ hoặc không rõ phiên bản; các action giữa Next.js và Apps Script phải tương thích với nhau.
+1. Trong Spreadsheet, mở **Extensions → Apps Script**.
+2. Tạo hai file `Config.gs` và `Code.gs`, sao chép nội dung tương ứng từ repository.
+3. Cấu hình Script Property theo hướng dẫn bên dưới.
+
+Thay đổi trong `app-script/` không tự cập nhật lên Google. Mỗi khi sửa, phải sao chép lại và cập nhật deployment để tương thích với Next.js.
 
 ### Bước 3: Cấu hình Script Properties
 
@@ -166,7 +186,7 @@ Không đặt secret trực tiếp trong mã nguồn Apps Script.
 
 ### Bước 4: Kiểm tra và triển khai Web App
 
-1. Chạy hàm kiểm tra kết nối Spreadsheet có trong mã Apps Script và xác nhận không thiếu Sheet.
+1. Chạy hàm `testConnection` trong Apps Script và xác nhận không thiếu Sheet.
 2. Deploy → New deployment → Web app.
 3. Chọn cấu hình thực thi và quyền truy cập phù hợp với cách vận hành của hệ thống.
 4. Sao chép URL Web App có đuôi `/exec`.
@@ -183,7 +203,18 @@ Tài khoản quản trị được lưu trong dữ liệu người dùng của G
 - Vai trò hợp lệ là `ADMIN` hoặc `STAFF`.
 - Mật khẩu được lưu dưới dạng hash `scrypt`, không lưu mật khẩu thuần.
 - Mật khẩu cần tối thiểu 12 ký tự.
-- Việc tạo tài khoản ADMIN đầu tiên phải thực hiện bằng quy trình khởi tạo/quản trị được cung cấp cùng bản Apps Script chính thức. Không tự nhập mật khẩu thuần vào Sheet.
+
+Tạo tài khoản ADMIN đầu tiên:
+
+1. Chạy lệnh sau và nhập mật khẩu (mật khẩu không hiện trên màn hình):
+
+   ```bash
+   node scripts/create-admin-hash.mjs
+   ```
+
+2. Thêm một dòng vào sheet `Users`: `UserID` là một mã duy nhất, `Username` viết thường, `PasswordHash` là chuỗi vừa tạo, điền `FullName`, `Role` là `ADMIN`, `Status` là `ACTIVE`, `CreatedAt` là ngày tạo.
+
+Không nhập mật khẩu thuần vào Sheet. Sau đó ADMIN tạo các tài khoản STAFF tại `/quan-tri/tai-khoan`.
 
 Truy cập trang đăng nhập tại `/dang-nhap`. Khu vực quản trị nằm tại `/quan-tri`.
 
@@ -192,10 +223,14 @@ Truy cập trang đăng nhập tại `/dang-nhap`. Khu vực quản trị nằm 
 | Đường dẫn | Mục đích |
 |---|---|
 | `/` | Trang chủ |
-| `/gop-y` | Gửi ý kiến đóng góp |
-| `/tra-cuu` | Tra cứu góp ý bằng FeedbackID |
+| `/gop-y/[mailboxId]` | Gửi ý kiến tới một hòm thư, ví dụ `/gop-y/BOX0001` (đường dẫn trong mã QR) |
+| `/tra-cuu` | Tra cứu trạng thái góp ý bằng FeedbackID |
 | `/dang-nhap` | Đăng nhập quản trị |
-| `/quan-tri` | Khu vực quản trị |
+| `/quan-tri` | Tổng quan quản trị |
+| `/quan-tri/danh-sach` | Danh sách góp ý |
+| `/quan-tri/chi-tiet/[id]` | Chi tiết và xử lý góp ý |
+| `/quan-tri/hom-thu` | Quản lý hòm thư và mã QR |
+| `/quan-tri/tai-khoan` | Quản lý tài khoản (chỉ ADMIN) |
 | `/api/health` | Kiểm tra kết nối Next.js và Apps Script |
 
 Một số trang quản trị yêu cầu đăng nhập và quyền phù hợp.
@@ -229,21 +264,42 @@ Khi thay đổi biến môi trường trên Vercel, cần redeploy để bản t
 ## 11. Cấu trúc thư mục chính
 
 ```text
+app-script/              # Mã Google Apps Script và file Sheets mẫu
+scripts/                 # Tạo PasswordHash cho ADMIN
 src/
 ├── app/
 │   ├── api/             # API routes của Next.js
 │   ├── dang-nhap/       # Đăng nhập
-│   ├── gop-y/           # Gửi góp ý
+│   ├── gop-y/[mailboxId]/ # Gửi góp ý theo hòm thư
 │   ├── tra-cuu/         # Tra cứu góp ý
 │   └── quan-tri/        # Khu vực quản trị
 ├── components/          # Thành phần giao diện
 └── lib/
+    ├── api-error.ts     # Đổi errorCode thành HTTP status
     ├── app-script.ts    # Gọi Apps Script qua HMAC
     ├── auth.ts          # Xác thực và quản lý session
     └── security.ts      # Hash mật khẩu, ký và xác minh session
 ```
 
-## 12. Lưu ý vận hành và bảo mật
+## 12. Thông báo lỗi
+
+Khi có lỗi, Apps Script trả `success: false` kèm `errorCode` và `message` tiếng Việt. Next.js hiển thị `message` và chọn HTTP status theo `errorCode`:
+
+| errorCode | HTTP | Trường hợp |
+|---|---|---|
+| `INVALID_INPUT` | 400 | Dữ liệu nhập thiếu hoặc sai |
+| `UNAUTHORIZED` | 401 | Chưa đăng nhập |
+| `FORBIDDEN` | 403 | Không đủ quyền hoặc tài khoản bị khóa |
+| `NOT_FOUND` | 404 | Không tìm thấy góp ý, hòm thư hoặc tài khoản |
+| `CONFLICT` | 409 | Trùng username, hòm thư ngừng hoạt động... |
+| `SYSTEM_ERROR` | 502 | Lỗi cấu hình hoặc nội bộ, như thiếu sheet, thiếu cột |
+| `BUSY` | 503 | Hệ thống đang bận |
+
+Với `SYSTEM_ERROR`, người dùng chỉ thấy thông báo chung. Xem nguyên nhân chi tiết tại **Apps Script → Executions**.
+
+Trong `Code.gs`, dùng `throw apiError_(errorCode, message)` cho lỗi cần báo người dùng và `throw new Error(...)` cho lỗi nội bộ.
+
+## 13. Lưu ý vận hành và bảo mật
 
 - Luôn giữ `APPS_SCRIPT_SHARED_SECRET` và `SESSION_SECRET` ở phía server.
 - Không cho trình duyệt gọi trực tiếp Apps Script.
