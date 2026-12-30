@@ -103,7 +103,7 @@ export default function FeedbackForm({
 
   if (result?.success && result.feedbackId) {
     return (
-      <div className="mt-8 min-w-0 overflow-hidden rounded-2xl border border-emerald-200 bg-white p-3 shadow-sm sm:p-4">
+      <div className="min-w-0 overflow-hidden rounded-2xl border border-emerald-200 bg-white p-3 shadow-sm sm:p-4">
         <div className="border-b border-emerald-100 bg-emerald-50 p-4 sm:p-5">
           <h2 className="text-xl font-extrabold text-emerald-900">
             Gửi góp ý thành công!
@@ -146,7 +146,7 @@ export default function FeedbackForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-3 space-y-4 sm:mt-6">
+    <form onSubmit={handleSubmit} className="space-y-4">
       <p
         id="anonymity-note"
         className="rounded-lg border border-primary-light bg-[#F5F7EF] px-3 py-2 text-sm text-primary-dark"

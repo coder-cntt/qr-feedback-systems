@@ -139,6 +139,12 @@ export async function POST(request: Request) {
     }
 
     if (!rateLimit.success) {
+      // Ghi lý do Apps Script trả về để tìm nguyên nhân.
+      console.error(
+        "Apps Script rejected lookup rate limit:",
+        (rateLimit as { message?: string }).message
+      );
+
       return NextResponse.json(
         {
           success: false,

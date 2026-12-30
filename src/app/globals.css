@@ -2,7 +2,7 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f4f6ee;
+  --background: #e9edde;
   --foreground: #1f2a17;
   --primary: #4b5320;
   --primary-dark: #2f3a14;
@@ -72,6 +72,7 @@ a {
 }
 
 @theme inline {
+  --color-background: var(--background);
   --color-primary: var(--primary);
   --color-primary-dark: var(--primary-dark);
   --color-primary-light: var(--primary-light);
@@ -170,6 +171,11 @@ a {
   .public-btn-primary {
     @apply inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-[#35451A] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#26320F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#82964B] focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
   }
+}
+
+/* Chữ phụ đậm hơn để dễ đọc trên nền mới */
+.admin-page .text-slate-500 {
+  color: #45556c;
 }
 
 /* Responsive safeguards */

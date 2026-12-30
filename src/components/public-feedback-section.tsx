@@ -220,7 +220,7 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
   }
 
   return (
-    <section className="bg-slate-50 py-6 sm:py-20 lg:py-24">
+    <section className="bg-background py-6 sm:py-20 lg:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="mx-auto mb-4 max-w-3xl text-center sm:mb-12">
           <p className="hidden text-sm font-semibold uppercase tracking-wider text-primary sm:block">

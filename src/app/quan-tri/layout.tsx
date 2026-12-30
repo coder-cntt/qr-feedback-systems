@@ -46,7 +46,7 @@ export default async function AdminLayout({
   }
 
   return (
-    <div className="min-h-[70vh] bg-[#F5F6EF]">
+    <div className="min-h-[70vh] bg-background">
       <div className="mx-auto max-w-7xl px-4 py-5 sm:px-5 sm:py-8">
         <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-[#DCE4C8] bg-gradient-to-r from-[#F4F7EB] to-white px-4 py-3 sm:mb-8 sm:p-5 ">
           <div className="min-w-0">
