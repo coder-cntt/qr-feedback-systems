@@ -492,7 +492,7 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
             </button>
             </div>
 
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-slate-600">
             Trang {page} / {totalPages} · Tổng cộng {total} góp ý
             </p>
         </nav>
