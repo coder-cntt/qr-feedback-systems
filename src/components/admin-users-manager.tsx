@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useSnackbar } from "@/components/snackbar";
 
 type User = {
   userId: string;
@@ -36,7 +37,9 @@ export default function AdminUsersManager() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [createError, setCreateError] = useState("");
+  const [resetError, setResetError] = useState("");
+  const { snackbar, showSnackbar } = useSnackbar();
 
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
@@ -72,11 +75,10 @@ export default function AdminUsersManager() {
 
   async function handleCreateUser(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
-    setMessage("");
+    setCreateError("");
 
     if (password.length < 12) {
-      setError("Mật khẩu phải có ít nhất 12 ký tự.");
+      setCreateError("Mật khẩu phải có ít nhất 12 ký tự.");
       return;
     }
 
@@ -95,12 +97,13 @@ export default function AdminUsersManager() {
       setUsername("");
       setFullName("");
       setPassword("");
-      setMessage("Đã tạo tài khoản STAFF thành công.");
+      showSnackbar(`Đã tạo tài khoản ${username.trim()}.`);
 
       await loadUsers();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Không thể tạo tài khoản."
+      showSnackbar(
+        err instanceof Error ? err.message : "Không thể tạo tài khoản.",
+        "error"
       );
     } finally {
       setSubmitting(false);
@@ -111,13 +114,12 @@ export default function AdminUsersManager() {
     if (!selectedUser) return;
 
     if (newPassword.length < 12) {
-      setError("Mật khẩu mới phải có ít nhất 12 ký tự.");
+      setResetError("Mật khẩu mới phải có ít nhất 12 ký tự.");
       return;
     }
 
     setSubmitting(true);
-    setError("");
-    setMessage("");
+    setResetError("");
 
     try {
       await requestApi(
@@ -130,12 +132,13 @@ export default function AdminUsersManager() {
 
       setSelectedUser(null);
       setNewPassword("");
-      setMessage(
+      showSnackbar(
         `Đã đặt lại mật khẩu cho tài khoản ${selectedUser.username}.`
       );
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Không thể đặt lại mật khẩu."
+      showSnackbar(
+        err instanceof Error ? err.message : "Không thể đặt lại mật khẩu.",
+        "error"
       );
     } finally {
       setSubmitting(false);
@@ -155,8 +158,6 @@ export default function AdminUsersManager() {
     if (!confirmed) return;
 
     setSubmitting(true);
-    setError("");
-    setMessage("");
 
     try {
       await requestApi(
@@ -167,16 +168,17 @@ export default function AdminUsersManager() {
         }
       );
 
-      setMessage(
+      showSnackbar(
         nextStatus === "ACTIVE"
-          ? "Đã kích hoạt tài khoản."
-          : "Đã khóa tài khoản."
+          ? `Đã mở khóa tài khoản ${user.username}.`
+          : `Đã khóa tài khoản ${user.username}.`
       );
 
       await loadUsers();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Không thể cập nhật trạng thái."
+      showSnackbar(
+        err instanceof Error ? err.message : "Không thể cập nhật trạng thái.",
+        "error"
       );
     } finally {
       setSubmitting(false);
@@ -197,12 +199,6 @@ export default function AdminUsersManager() {
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
-        </div>
-      )}
-
-      {message && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-          {message}
         </div>
       )}
 
@@ -270,6 +266,12 @@ export default function AdminUsersManager() {
               {submitting ? "Đang xử lý..." : "Tạo tài khoản"}
             </button>
           </div>
+
+          {createError && (
+            <p role="alert" className="col-span-full text-sm font-medium text-red-700">
+              {createError}
+            </p>
+          )}
         </form>
       </section>
 
@@ -345,7 +347,7 @@ export default function AdminUsersManager() {
                           onClick={() => {
                             setSelectedUser(user);
                             setNewPassword("");
-                            setError("");
+                            setResetError("");
                           }}
                           className="inline-flex min-h-11 items-center rounded-lg border border-[#C5D3A0] bg-primary-light px-3 py-2 text-xs font-semibold text-primary-dark transition hover:bg-[#D5DEB6]"
                         >
@@ -408,8 +410,16 @@ export default function AdminUsersManager() {
               Hủy
             </button>
           </div>
+
+          {resetError && (
+            <p role="alert" className="mt-2 text-sm font-medium text-red-700">
+              {resetError}
+            </p>
+          )}
         </section>
       )}
+
+      {snackbar}
     </div>
   );
 }

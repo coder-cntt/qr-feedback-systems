@@ -8,6 +8,7 @@ import {
   getFeedbackStatusLabel,
 } from "@/lib/feedback-status";
 import { useParams, useSearchParams } from "next/navigation";
+import { useSnackbar } from "@/components/snackbar";
 import { FEEDBACK_UPDATED_EVENT } from "@/components/pending-feedback-notice";
 
 type Feedback = {
@@ -66,6 +67,17 @@ const STATUS_OPTIONS = [
   { value: "REJECTED", label: "Đã từ chối" },
 ];
 
+function statusUpdatedMessage(feedbackId: string, status: string) {
+  switch (status) {
+    case "RESOLVED":
+      return `Đã giải quyết góp ý ${feedbackId}`;
+    case "REJECTED":
+      return `Đã từ chối góp ý ${feedbackId}`;
+    default:
+      return `Đã chuyển góp ý ${feedbackId} sang "${getFeedbackStatusLabel(status)}"`;
+  }
+}
+
 function formatDate(value: string | null) {
   if (!value) return "Chưa có thông tin";
 
@@ -100,7 +112,8 @@ export default function FeedbackDetailPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [formError, setFormError] = useState("");
+  const { snackbar, showSnackbar } = useSnackbar();
 
   const [newResponse, setNewResponse] = useState("");
   const [newStatus, setNewStatus] = useState("NEW");
@@ -159,18 +172,17 @@ export default function FeedbackDetailPage() {
     const isStatusChanged = newStatus !== feedback.status;
 
     if (!isStatusChanged && !content) {
-      setError("Vui lòng thay đổi trạng thái hoặc nhập nội dung phản hồi.");
+      setFormError("Vui lòng thay đổi trạng thái hoặc nhập nội dung phản hồi.");
       return;
     }
 
     if (content.length > 5000) {
-      setError("Nội dung phản hồi không được vượt quá 5000 ký tự.");
+      setFormError("Nội dung phản hồi không được vượt quá 5000 ký tự.");
       return;
     }
 
     setSubmitting(true);
-    setError("");
-    setSuccess("");
+    setFormError("");
 
     const errors: string[] = [];
     let statusUpdated = false;
@@ -249,14 +261,23 @@ export default function FeedbackDetailPage() {
       // Tải lại dữ liệu sau khi xử lý.
       await loadDetail();
 
+      const statusMessage = statusUpdatedMessage(feedback.feedbackId, newStatus);
+
       if (errors.length > 0) {
-        setError(errors.join(" "));
-      } else if (statusUpdated && responseSent) {
-        setSuccess("Đã cập nhật trạng thái và gửi phản hồi thành công.");
+        // Nói rõ phần nào đã xong khi chỉ một trong hai việc bị lỗi.
+        const done = statusUpdated
+          ? `${statusMessage}, nhưng chưa gửi được phản hồi. `
+          : responseSent
+            ? "Đã gửi phản hồi, nhưng chưa đổi được trạng thái. "
+            : "";
+
+        showSnackbar(done + errors.join(" "), "error");
       } else if (statusUpdated) {
-        setSuccess("Đã cập nhật trạng thái thành công.");
+        showSnackbar(
+          responseSent ? `${statusMessage} và gửi phản hồi.` : `${statusMessage}.`
+        );
       } else if (responseSent) {
-        setSuccess("Đã gửi phản hồi thành công.");
+        showSnackbar(`Đã gửi phản hồi cho góp ý ${feedback.feedbackId}.`);
       }
     } finally {
       setSubmitting(false);
@@ -275,8 +296,6 @@ export default function FeedbackDetailPage() {
     if (!feedback || visibilitySubmitting) return;
 
     setVisibilitySubmitting(true);
-    setError("");
-    setSuccess("");
 
     try {
       const response = await fetch(
@@ -306,12 +325,17 @@ export default function FeedbackDetailPage() {
           : current
       );
 
-      setSuccess(result.message || "Đã cập nhật trạng thái công khai.");
+      showSnackbar(
+        result.isPublic
+          ? `Đã công khai góp ý ${feedback.feedbackId}.`
+          : `Đã chuyển góp ý ${feedback.feedbackId} về riêng tư.`
+      );
     } catch (err) {
-      setError(
+      showSnackbar(
         err instanceof Error
           ? err.message
-          : "Đã xảy ra lỗi khi thay đổi trạng thái công khai."
+          : "Đã xảy ra lỗi khi thay đổi trạng thái công khai.",
+        "error"
       );
     } finally {
       setVisibilitySubmitting(false);
@@ -372,12 +396,6 @@ export default function FeedbackDetailPage() {
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
           {error}
-        </div>
-      )}
-
-      {success && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700">
-          {success}
         </div>
       )}
 
@@ -581,6 +599,12 @@ export default function FeedbackDetailPage() {
             </p>
           </div>
 
+          {formError && (
+            <p role="alert" className="mt-3 text-sm font-medium text-red-700">
+              {formError}
+            </p>
+          )}
+
           {/* Nút cập nhật duy nhất */}
           <button
             type="submit"
@@ -686,6 +710,8 @@ export default function FeedbackDetailPage() {
           </div>
         </div>
       </section>
+
+      {snackbar}
     </div>
   );
 }

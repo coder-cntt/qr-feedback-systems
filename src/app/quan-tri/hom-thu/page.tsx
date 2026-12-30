@@ -5,6 +5,7 @@ import {
   FEEDBACK_STATUS_LABELS,
   getFeedbackStatusClass,
 } from "@/lib/feedback-status";
+import { useSnackbar } from "@/components/snackbar";
 
 type MailboxStats = {
   total: number;
@@ -31,8 +32,6 @@ type MailboxResult = {
   items?: Mailbox[];
   mailbox?: Mailbox;
 };
-
-type SnackbarType = "success" | "error";
 
 const EMPTY_STATS: MailboxStats = {
   total: 0,
@@ -72,10 +71,7 @@ export default function MailboxManagementPage() {
 
   const [error, setError] = useState("");
   const [qrImages, setQrImages] = useState<Record<string, string>>({});
-  const [snackbar, setSnackbar] = useState<{
-    message: string;
-    type: SnackbarType;
-  } | null>(null);
+  const { snackbar, showSnackbar } = useSnackbar();
 
   const [search, setSearch] = useState("");
   const [filterStatus, setFilterStatus] = useState("ALL");
@@ -89,23 +85,6 @@ export default function MailboxManagementPage() {
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
-
-  const showSnackbar = useCallback(
-    (message: string, type: SnackbarType = "success") => {
-      setSnackbar({ message, type });
-    },
-    []
-  );
-
-  useEffect(() => {
-    if (!snackbar) return;
-
-    const timer = window.setTimeout(() => {
-      setSnackbar(null);
-    }, 3000);
-
-    return () => window.clearTimeout(timer);
-  }, [snackbar]);
 
   const loadMailboxes = useCallback(async () => {
     setLoading(true);
@@ -880,32 +859,7 @@ function handleDownloadQr(mailboxId: string) {
         ngừng hoạt động, dữ liệu góp ý cũ vẫn được bảo toàn.
       </p>
 
-      {/* Snackbar */}
-      {snackbar && (
-        <div
-          role={snackbar.type === "error" ? "alert" : "status"}
-          className={`fixed bottom-5 right-5 z-50 flex max-w-[calc(100vw-2.5rem)] items-center gap-3 rounded-xl px-5 py-3.5 text-sm font-medium text-white shadow-xl ${
-            snackbar.type === "success"
-              ? "bg-slate-900"
-              : "bg-red-600"
-          }`}
-        >
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/20">
-            {snackbar.type === "success" ? "✓" : "!"}
-          </span>
-
-          <span>{snackbar.message}</span>
-
-          <button
-            type="button"
-            onClick={() => setSnackbar(null)}
-            aria-label="Đóng thông báo"
-            className="ml-2 rounded p-1 text-white/80 hover:bg-white/10 hover:text-white"
-          >
-            ✕
-          </button>
-        </div>
-      )}
+      {snackbar}
     </div>
   );
 }
