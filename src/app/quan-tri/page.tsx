@@ -148,8 +148,8 @@ export default async function AdminDashboardPage() {
   return (
     <div className="admin-page">
       {/* Tiêu đề Dashboard */}
-      <div>
-        <h2 className="admin-heading">
+      <div className="admin-heading">
+        <h2>
           Tổng quan hệ thống
         </h2>
         <p className="mt-1 text-sm text-slate-600">
@@ -168,11 +168,11 @@ export default async function AdminDashboardPage() {
       )}
 
       {/* Các thẻ thống kê */}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <section className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-3">
         {cards.map((card) => (
           <div
             key={card.label}
-            className={`relative overflow-hidden rounded-2xl border p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md ${card.cardColor}`}
+            className={`relative overflow-hidden rounded-2xl border p-3 sm:p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-md ${card.cardColor}`}
           >
             <div className="flex items-center justify-between gap-3">
               <p className={`text-sm font-bold ${card.labelColor}`}>
@@ -180,17 +180,17 @@ export default async function AdminDashboardPage() {
               </p>
 
               <span
-                className={`flex h-10 w-10 items-center justify-center rounded-xl text-lg font-bold ${card.iconColor}`}
+                className={`hidden h-10 w-10 items-center justify-center rounded-xl text-lg sm:flex font-bold ${card.iconColor}`}
               >
                 {card.icon}
               </span>
             </div>
 
-            <p className={`mt-4 text-3xl font-extrabold tabular-nums ${card.valueColor}`}>
+            <p className={`mt-1 text-2xl sm:mt-4 sm:text-3xl font-extrabold tabular-nums ${card.valueColor}`}>
               {card.value.toLocaleString("vi-VN")}
             </p>
 
-            <p className="mt-2 text-xs font-medium text-slate-500">
+            <p className="mt-2 hidden text-xs font-medium text-slate-500 sm:block">
               {card.description}
             </p>
           </div>

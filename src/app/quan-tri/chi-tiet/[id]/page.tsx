@@ -385,12 +385,12 @@ export default function FeedbackDetailPage() {
       )}
 
       {/* Nội dung góp ý */}
-      <section className="overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-sm">
-        <div className="border-b border-blue-100 bg-gradient-to-r from-blue-50 to-white px-5 py-4 sm:px-6">
-          <h3 className="text-lg font-extrabold text-blue-950">
+      <section className="overflow-hidden rounded-2xl border border-[#DCE4C8] bg-white shadow-sm">
+        <div className="border-b border-[#E5EBD8] bg-gradient-to-r from-[#F5F7EF] to-white px-5 py-4 sm:px-6">
+          <h3 className="text-lg font-extrabold text-[#35451A]">
             Nội dung góp ý
           </h3>
-          <p className="mt-1 text-sm text-blue-700">
+          <p className="mt-1 text-sm text-primary">
             Thông tin người gửi và nội dung ý kiến đóng góp
           </p>
         </div>
@@ -457,7 +457,7 @@ export default function FeedbackDetailPage() {
               Nội dung người gửi
             </p>
 
-            <div className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-blue-200 border-l-4 border-l-blue-500 bg-blue-50 p-5 text-base font-medium leading-8 text-slate-800">
+            <div className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-[#DCE4C8] border-l-4 border-l-primary bg-[#F5F7EF] p-5 text-base font-medium leading-8 text-slate-800">
               {feedback.content}
             </div>
           </div>

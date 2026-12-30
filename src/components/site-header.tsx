@@ -70,7 +70,7 @@ export default function SiteHeader() {
               SƯ ĐOÀN 330
             </p>
             <p className="mt-0.5 break-words text-[11px] text-slate-500 sm:text-xs">
-              Hệ thống tiếp nhận góp ý đóng góp
+              Hệ thống tiếp nhận ý kiến đóng góp
             </p>
           </div>
         </Link>

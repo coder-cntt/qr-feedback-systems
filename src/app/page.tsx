@@ -25,7 +25,7 @@ export default function HomePage() {
 
         if (!response.ok || !result.success) {
           throw new Error(
-            result.message || "Không thể tải danh sách hộp thư."
+            result.message || "Không thể tải danh sách hòm thư."
           );
         }
 
@@ -33,7 +33,7 @@ export default function HomePage() {
       } catch (err) {
         console.error("Load mailboxes failed:", err);
 
-        setError("Không thể tải danh sách hộp thư. Vui lòng thử lại.");
+        setError("Không thể tải danh sách hòm thư. Vui lòng thử lại.");
       } finally {
         setLoading(false);
       }

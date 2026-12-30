@@ -41,7 +41,7 @@ export default function LogoutButton() {
   }
 
   return (
-    <div>
+    <div className="shrink-0">
       <button
         type="button"
         onClick={handleLogout}

@@ -614,7 +614,7 @@ function handleDownloadQr(mailboxId: string) {
       )}
 
       {/* Thống kê */}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-4">
       {[
         {
           label: "Tổng hòm thư",
@@ -812,7 +812,7 @@ function handleDownloadQr(mailboxId: string) {
                       <button
                         type="button"
                         onClick={() => void handleCopyUrl(mailbox.mailboxId)}
-                        className="w-full sm:w-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-bold text-blue-700 transition hover:border-blue-300 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
+                        className="w-full sm:w-auto inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#C5D3A0] bg-primary-light px-4 py-2.5 text-sm font-bold text-primary-dark transition hover:border-[#AAB785] hover:bg-[#D5DEB6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#82964B]"
                       >
                         <span aria-hidden="true">⧉</span>
                         <span>Sao chép đường dẫn</span>

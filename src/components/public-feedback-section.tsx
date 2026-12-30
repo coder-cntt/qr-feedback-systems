@@ -250,7 +250,7 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
 
           <div className="flex items-center justify-between gap-2 rounded-xl border border-primary-light bg-white px-3 py-2 shadow-sm sm:block sm:rounded-2xl sm:p-5 sm:text-center">
             <p className="text-xs leading-4 text-slate-600 sm:text-sm">
-              Hộp thư có góp ý
+              Hòm thư có góp ý
             </p>
             <p className="text-xl font-bold tabular-nums text-primary sm:mt-2 sm:text-3xl">
               {mailboxCount}
@@ -276,7 +276,7 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
             onChange={(event) => handleMailboxChange(event.target.value)}
             className="h-11 min-w-0 rounded-xl border border-slate-300 bg-white px-3 sm:h-12 text-base text-slate-800 outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
           >
-            <option value="">Tất cả hộp thư</option>
+            <option value="">Tất cả hòm thư</option>
             {mailboxes.map((mailbox) => (
               <option key={mailbox.mailboxId} value={mailbox.mailboxId}>
                 {mailbox.name}
@@ -346,7 +346,7 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
               Chưa có góp ý phù hợp
             </p>
             <p className="mt-2 text-sm text-slate-500">
-              Vui lòng thử từ khóa hoặc hộp thư khác.
+              Vui lòng thử từ khóa hoặc hòm thư khác.
             </p>
           </div>
         )}

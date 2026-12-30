@@ -25,8 +25,8 @@ export default function AdminNavigation({
   const pathname = usePathname();
 
   return (
-    <aside className="h-fit rounded-2xl border border-[#DCE4C8] bg-white p-3 shadow-sm sm:p-4">
-      <p className="mb-3 px-3 text-xs font-bold uppercase tracking-wider text-[#89916B]">
+    <aside className="h-fit rounded-2xl border border-[#DCE4C8] bg-white p-2 shadow-sm sm:p-4">
+      <p className="mb-3 hidden px-3 text-xs md:block font-bold uppercase tracking-wider text-[#89916B]">
         Menu quản trị
       </p>
 
@@ -45,14 +45,14 @@ export default function AdminNavigation({
                 key={link.href}
                 href={link.href}
                 aria-current={active ? "page" : undefined}
-                className={`group flex min-w-0 items-center gap-2 rounded-xl px-2 py-3 text-left text-xs font-semibold transition-all duration-200 sm:gap-3 sm:px-3 sm:text-sm md:px-4 ${
+                className={`group flex min-w-0 items-center gap-2 min-h-11 rounded-xl px-2 py-1.5 text-left md:py-3 text-xs font-semibold transition-all duration-200 sm:gap-3 sm:px-3 sm:text-sm md:px-4 ${
                   active
                     ? "bg-[#4B5320] text-white shadow-md shadow-[#4B5320]/20"
                     : "text-slate-600 hover:bg-[#F2F4E9] hover:text-[#4B5320]"
                 }`}
               >
                 <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-base ${
+                  className={`flex h-7 w-7 shrink-0 md:h-8 md:w-8 items-center justify-center rounded-lg text-base ${
                     active
                       ? "bg-white/15 text-white"
                       : "bg-[#F1F3E8] text-[#59652C] group-hover:bg-[#E5EACF]"

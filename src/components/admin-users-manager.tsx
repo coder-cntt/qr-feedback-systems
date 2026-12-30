@@ -217,7 +217,7 @@ export default function AdminUsersManager() {
         >
           <div>
             <label className="mb-1 block text-sm font-medium">
-              Username
+              Tên đăng nhập
             </label>
             <input
               required
@@ -299,8 +299,8 @@ export default function AdminUsersManager() {
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[650px] text-left text-sm">
-              <thead className="admin-tabel-head">
+            <table className="w-full text-left text-sm sm:min-w-[650px]">
+              <thead className="admin-table-head hidden sm:table-header-group">
                 <tr>
                   <th className="px-3 py-3">Tài khoản</th>
                   <th className="px-3 py-3">Họ và tên</th>
@@ -310,22 +310,23 @@ export default function AdminUsersManager() {
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="block divide-y divide-slate-100 sm:table-row-group">
                 {users.map((user) => (
-                  <tr key={user.userId} className="admin-table-row">
-                    <td className="px-3 py-3 font-medium">
+                  <tr key={user.userId} className="admin-table-row block py-2 sm:table-row sm:py-0">
+                    <td className="block px-1 py-1 font-bold sm:table-cell sm:px-3 sm:py-3 sm:font-medium">
                       {user.username}
                     </td>
 
-                    <td className="px-3 py-3">
+                    <td className="block px-1 py-1 sm:table-cell sm:px-3 sm:py-3">
                       {user.fullName || "—"}
                     </td>
 
-                    <td className="px-3 py-3">
+                    <td className="block px-1 py-1 sm:table-cell sm:px-3 sm:py-3">
+                      <span className="text-slate-500 sm:hidden">Vai trò: </span>
                       {user.role}
                     </td>
 
-                    <td className="px-3 py-3">
+                    <td className="block px-1 py-1 sm:table-cell sm:px-3 sm:py-3">
                       <span
                         className={
                           user.status === "ACTIVE"
@@ -337,7 +338,7 @@ export default function AdminUsersManager() {
                       </span>
                     </td>
 
-                    <td className="px-3 py-3">
+                    <td className="block px-1 py-1 sm:table-cell sm:px-3 sm:py-3">
                       <div className="flex flex-wrap gap-3">
                         <button
                           type="button"
@@ -346,7 +347,7 @@ export default function AdminUsersManager() {
                             setNewPassword("");
                             setError("");
                           }}
-                          className="inline-flex min-h-11 items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+                          className="inline-flex min-h-11 items-center rounded-lg border border-[#C5D3A0] bg-primary-light px-3 py-2 text-xs font-semibold text-primary-dark transition hover:bg-[#D5DEB6]"
                         >
                           Đặt lại mật khẩu
                         </button>
@@ -370,7 +371,7 @@ export default function AdminUsersManager() {
       </section>
 
       {selectedUser && (
-        <section className="rounded-2xl border border-blue-200 bg-blue-50 p-5 shadow-sm">
+        <section className="rounded-2xl border border-[#C5D3A0] bg-[#F5F7EF] p-5 shadow-sm">
           <h3 className="font-semibold text-slate-900">
             Đặt lại mật khẩu: {selectedUser.username}
           </h3>
