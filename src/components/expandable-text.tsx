@@ -2,8 +2,16 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-// Rút gọn nội dung dài còn 4 dòng, chỉ hiện nút khi chữ thực sự bị cắt.
-export default function ExpandableText({ text }: { text: string }) {
+// Rút gọn nội dung dài còn 2–4 dòng, chỉ hiện nút khi chữ thực sự bị cắt.
+const CLAMP = { 2: "line-clamp-2", 3: "line-clamp-3", 4: "line-clamp-4" };
+
+export default function ExpandableText({
+  text,
+  lines = 4,
+}: {
+  text: string;
+  lines?: keyof typeof CLAMP;
+}) {
   const id = useId();
   const ref = useRef<HTMLParagraphElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -30,7 +38,7 @@ export default function ExpandableText({ text }: { text: string }) {
         id={id}
         ref={ref}
         className={`whitespace-pre-wrap break-words text-base leading-6 text-slate-900 ${
-          expanded ? "" : "line-clamp-4"
+          expanded ? "" : CLAMP[lines]
         }`}
       >
         {text}

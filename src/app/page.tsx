@@ -184,7 +184,7 @@ export default function HomePage() {
       </section>
       
       {/* Danh sách góp ý công khai */}
-      <PublicFeedbackSection mailboxes={mailboxes} />
+      <PublicFeedbackSection mailboxes={mailboxes} mailboxesLoading={loading} />
 
       {/* TRA CỨU */}
       <section className="border-y border-slate-200 bg-white">
