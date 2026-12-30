@@ -18,6 +18,8 @@ type UserItem = {
   fullName: string;
   role: string;
   status: string;
+  unitId?: string;
+  unitName?: string;
   createdAt: string | null;
 };
 
@@ -174,6 +176,11 @@ export async function POST(request: NextRequest) {
         ? data.password
         : "";
 
+    const unitId =
+      typeof data.unitId === "string"
+        ? data.unitId.trim()
+        : "";
+
     if (!/^[a-z0-9._-]{3,50}$/.test(username)) {
       return NextResponse.json(
         {
@@ -212,6 +219,7 @@ export async function POST(request: NextRequest) {
           username,
           fullName,
           passwordHash,
+          unitId,
         }
       );
 

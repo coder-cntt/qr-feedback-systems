@@ -10,6 +10,10 @@ type FeedbackDetail = {
   mailboxId: string;
   mailboxName: string;
   location: string;
+  assignedUnitId: string;
+  assignedUnitName: string;
+  canProcess: boolean;
+  canUnassign: boolean;
   content: string;
   status: string;
   isPublic: boolean;
@@ -46,6 +50,14 @@ type AdminFeedbackDetailResult = {
   feedback?: FeedbackDetail | null;
   responses?: FeedbackResponseItem[];
   history?: FeedbackHistoryItem[];
+  assignments?: Array<{
+    historyId: string;
+    fromUnitName: string;
+    toUnitName: string;
+    changedByName: string;
+    note: string;
+    createdAt: string | null;
+  }>;
 };
 
 type RouteContext = {

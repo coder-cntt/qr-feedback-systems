@@ -30,8 +30,9 @@
 - Đăng nhập bằng tài khoản được cấp.
 - Xem tổng quan và danh sách góp ý.
 - Quản lý hòm thư.
+- Phân công góp ý cho từng đơn vị giải quyết và theo dõi lịch sử phân công.
 - Cập nhật trạng thái, phản hồi và quản lý việc công khai góp ý.
-- Quản lý tài khoản (chỉ ADMIN).
+- Quản lý đơn vị và tài khoản (chỉ ADMIN).
 
 Trạng thái góp ý:
 
@@ -42,11 +43,20 @@ Trạng thái góp ý:
 | `RESOLVED` | Đã giải quyết |
 | `REJECTED` | Từ chối xử lý |
 
-ADMIN và STAFF có thể chuyển góp ý giữa **bất kỳ** trạng thái nào, không bắt buộc theo thứ tự. Mỗi lần thay đổi được ghi vào sheet `StatusHistory`. Nếu góp ý đang công khai bị chuyển khỏi `RESOLVED`, góp ý sẽ không còn hiển thị công khai.
+Người có quyền xử lý có thể chuyển góp ý giữa **bất kỳ** trạng thái nào, không bắt buộc theo thứ tự. Mỗi lần thay đổi được ghi vào sheet `StatusHistory`. Nếu góp ý đang công khai bị chuyển khỏi `RESOLVED`, góp ý sẽ không còn hiển thị công khai.
 
 Vai trò:
-- **ADMIN:** quản lý hệ thống, hòm thư, tài khoản và góp ý.
-- **STAFF:** quản lý hòm thư và góp ý; không truy cập chức năng quản lý tài khoản.
+- **ADMIN:** quản lý hệ thống, đơn vị, tài khoản, hòm thư; phân công và xử lý mọi góp ý.
+- **STAFF:** thuộc một đơn vị. Xem được mọi góp ý và quản lý hòm thư, nhưng chỉ xử lý góp ý đang phân công cho đơn vị mình.
+
+### Phân công theo đơn vị
+
+1. Góp ý mới từ mọi hòm thư ở trạng thái **Chưa phân công**.
+2. ADMIN chọn đơn vị giải quyết ngay trong danh sách hoặc ở trang chi tiết.
+3. STAFF của đơn vị đó phản hồi, đổi trạng thái, bật/tắt công khai, hoặc chuyển sang đơn vị khác. Sau khi chuyển, đơn vị cũ chỉ còn quyền xem.
+4. Mỗi lần phân công được ghi vào sheet `AssignmentHistory`.
+
+Hòm thư dùng chung cho các đơn vị, không gắn với một đơn vị cố định. Quyền được kiểm tra trong Apps Script, không chỉ ở giao diện.
 
 ## 3. Kiến trúc tổng quan
 
@@ -152,10 +162,12 @@ Tạo một Spreadsheet dành riêng cho hệ thống. Có thể tải file mẫ
 | Sheet | Các cột |
 |---|---|
 | `Mailboxes` | MailboxID, Name, Description, Location, Status |
-| `Feedbacks` | FeedbackID, MailboxID, Content, Status, IsPublic, CreatedAt, UpdatedAt, RespondedAt |
+| `Feedbacks` | FeedbackID, MailboxID, Content, Status, IsPublic, CreatedAt, UpdatedAt, RespondedAt, AssignedUnitID |
 | `Responses` | ResponseID, FeedbackID, AdminID, Content, CreatedAt |
-| `Users` | UserID, Username, PasswordHash, FullName, Role, Status, CreatedAt |
+| `Users` | UserID, Username, PasswordHash, FullName, Role, Status, CreatedAt, UnitID |
 | `StatusHistory` | HistoryID, FeedbackID, OldStatus, NewStatus, ChangedBy, Note, CreatedAt |
+| `Units` | UnitID, Name, Description, Status, CreatedAt |
+| `AssignmentHistory` | HistoryID, FeedbackID, FromUnitID, ToUnitID, ChangedBy, Note, CreatedAt |
 
 Không đổi tên sheet hoặc cột nếu chưa cập nhật mã tương ứng.
 
@@ -195,6 +207,16 @@ Không đặt secret trực tiếp trong mã nguồn Apps Script.
 
 Không công khai thông tin bí mật; URL Web App không thay thế cơ chế xác thực HMAC.
 
+### Nâng cấp từ bản chưa có phân công đơn vị
+
+1. Sao lưu Google Sheets.
+2. Chép `Config.gs` và `Code.gs` mới vào Apps Script.
+3. Chọn hàm `setupUnitAssignment` và bấm **Run** một lần. Hàm tạo sheet `Units`, `AssignmentHistory` và thêm cột `Users.UnitID`, `Feedbacks.AssignedUnitID`; dữ liệu cũ được giữ nguyên.
+4. Cập nhật deployment Apps Script, rồi deploy Next.js ngay sau đó.
+5. ADMIN tạo đơn vị tại `/quan-tri/don-vi`, gán đơn vị cho tài khoản STAFF tại `/quan-tri/tai-khoan`, rồi phân công các góp ý cũ.
+
+Cho đến khi được gán đơn vị, tài khoản STAFF chỉ xem được góp ý.
+
 ## 7. Tạo và quản lý tài khoản quản trị
 
 Tài khoản quản trị được lưu trong dữ liệu người dùng của Google Sheets và được xác thực thông qua Apps Script.
@@ -230,6 +252,7 @@ Truy cập trang đăng nhập tại `/dang-nhap`. Khu vực quản trị nằm 
 | `/quan-tri/danh-sach` | Danh sách góp ý |
 | `/quan-tri/chi-tiet/[id]` | Chi tiết và xử lý góp ý |
 | `/quan-tri/hom-thu` | Quản lý hòm thư và mã QR |
+| `/quan-tri/don-vi` | Quản lý đơn vị (chỉ ADMIN) |
 | `/quan-tri/tai-khoan` | Quản lý tài khoản (chỉ ADMIN) |
 | `/api/health` | Kiểm tra kết nối Next.js và Apps Script |
 
@@ -275,6 +298,8 @@ src/
 │   └── quan-tri/        # Khu vực quản trị
 ├── components/          # Thành phần giao diện
 └── lib/
+    ├── admin-api.ts     # Khung xử lý API quản trị
+    ├── admin-client.ts  # Gọi API từ giao diện quản trị
     ├── api-error.ts     # Đổi errorCode thành HTTP status
     ├── app-script.ts    # Gọi Apps Script qua HMAC
     ├── auth.ts          # Xác thực và quản lý session
