@@ -1,11 +1,13 @@
 
 import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { getErrorStatus } from "@/lib/api-error";
 import { callAppsScript } from "@/lib/app-script";
 
 type CreateFeedbackResult = {
   success: boolean;
   message: string;
+  errorCode?: string;
   feedbackId?: string;
   status?: string;
   createdAt?: string;
@@ -183,7 +185,7 @@ export async function POST(request: NextRequest) {
           success: false,
           message: result.message || "Không thể gửi góp ý.",
         },
-        { status: 400 }
+        { status: getErrorStatus(result.errorCode, 400) }
       );
     }
 

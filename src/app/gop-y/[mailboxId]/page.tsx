@@ -15,6 +15,13 @@ type Mailbox = {
   name: string;
   description: string;
   location: string;
+  status: string;
+};
+
+type MailboxResult = {
+  success: boolean;
+  errorCode?: string;
+  mailbox?: Mailbox;
 };
 
 export const instant = false;
@@ -27,15 +34,29 @@ export default async function FeedbackPage({
   const { mailboxId } = await params;
 
   let mailbox: Mailbox | undefined;
+  let errorTitle = "Không thể tải hòm thư";
+  let errorMessage =
+    "Hệ thống đang gặp sự cố. Vui lòng tải lại trang sau ít phút.";
 
   try {
-    const mailboxes = await callAppsScript<Mailbox[]>(
-      "listActiveMailboxes"
+    const result = await callAppsScript<MailboxResult>(
+      "getMailboxById",
+      { mailboxId }
     );
 
-    mailbox = mailboxes.find(
-      (item) => item.mailboxId === mailboxId
-    );
+    if (result.success && result.mailbox) {
+      if (result.mailbox.status === "ACTIVE") {
+        mailbox = result.mailbox;
+      } else {
+        errorTitle = "Hòm thư đã ngừng tiếp nhận góp ý";
+        errorMessage =
+          "Hòm thư này hiện không hoạt động. Vui lòng chọn hòm thư khác.";
+      }
+    } else if (result.errorCode === "NOT_FOUND") {
+      errorTitle = "Hòm thư không tồn tại";
+      errorMessage =
+        "Đường dẫn hoặc mã QR không đúng. Vui lòng quét lại mã QR.";
+    }
   } catch (error) {
     console.error("Load mailbox failed:", error);
   }

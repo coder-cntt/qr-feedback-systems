@@ -3,12 +3,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSnackbar } from "@/components/snackbar";
 
+import { useUnits } from "@/lib/admin-client";
+
 type User = {
   userId: string;
   username: string;
   fullName: string;
   role: "ADMIN" | "STAFF";
   status: "ACTIVE" | "INACTIVE";
+  unitId?: string;
+  unitName?: string;
   createdAt?: string;
 };
 
@@ -44,6 +48,10 @@ export default function AdminUsersManager() {
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
+  const [unitId, setUnitId] = useState("");
+
+  const { units, loading: unitsLoading, error: unitsError } = useUnits();
+  const activeUnits = units.filter((unit) => unit.status === "ACTIVE");
 
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [newPassword, setNewPassword] = useState("");
@@ -91,6 +99,7 @@ export default function AdminUsersManager() {
           username,
           fullName,
           password,
+          unitId,
         }),
       });
 
@@ -139,6 +148,31 @@ export default function AdminUsersManager() {
       showSnackbar(
         err instanceof Error ? err.message : "Không thể đặt lại mật khẩu.",
         "error"
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleChangeUnit(user: User, nextUnitId: string) {
+    setSubmitting(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const result = await requestApi(
+        `/api/admin/users/${encodeURIComponent(user.userId)}/unit`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ unitId: nextUnitId }),
+        }
+      );
+
+      setMessage(result.message || "Đã cập nhật đơn vị.");
+      await loadUsers();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Không thể cập nhật đơn vị."
       );
     } finally {
       setSubmitting(false);
@@ -257,6 +291,40 @@ export default function AdminUsersManager() {
             />
           </div>
 
+          <div>
+            <label
+              htmlFor="staffUnit"
+              className="mb-1 block text-sm font-medium"
+            >
+              Đơn vị
+            </label>
+            <select
+              id="staffUnit"
+              required
+              value={unitId}
+              onChange={(e) => setUnitId(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="">Chọn đơn vị</option>
+              {activeUnits.map((unit) => (
+                <option key={unit.unitId} value={unit.unitId}>
+                  {unit.name}
+                </option>
+              ))}
+            </select>
+
+            {unitsError ? (
+              <p className="mt-1 text-xs text-red-700">{unitsError}</p>
+            ) : (
+              !unitsLoading &&
+              activeUnits.length === 0 && (
+                <p className="mt-1 text-xs text-amber-700">
+                  Chưa có đơn vị. Hãy thêm tại mục Quản lý đơn vị trước.
+                </p>
+              )
+            )}
+          </div>
+
           <div className="flex items-end">
             <button
               type="submit"
@@ -307,6 +375,7 @@ export default function AdminUsersManager() {
                   <th className="px-3 py-3">Tài khoản</th>
                   <th className="px-3 py-3">Họ và tên</th>
                   <th className="px-3 py-3">Vai trò</th>
+                  <th className="px-3 py-3">Đơn vị</th>
                   <th className="px-3 py-3">Trạng thái</th>
                   <th className="px-3 py-3">Thao tác</th>
                 </tr>

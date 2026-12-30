@@ -13,7 +13,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         success: false,
-        message: "Invalid request origin.",
+        message: "Nguồn yêu cầu không hợp lệ.",
       },
       { status: 403 }
     );

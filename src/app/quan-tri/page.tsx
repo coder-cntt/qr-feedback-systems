@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import { callAppsScript } from "@/lib/app-script";
 import {
   getFeedbackStatusClass,
@@ -15,6 +16,7 @@ export const instant = false;
 type FeedbackItem = {
   feedbackId: string;
   mailboxName: string;
+  assignedUnitName?: string;
   content: string;
   status: string;
   createdAt: string | null;
@@ -30,6 +32,13 @@ type AdminFeedbackResponse = {
     IN_PROGRESS: number;
     RESOLVED: number;
     REJECTED: number;
+    UNASSIGNED?: number;
+    MY_UNIT_OPEN?: number;
+  };
+  viewer?: {
+    role: string;
+    unitId: string;
+    unitName: string;
   };
   items?: FeedbackItem[];
 };
@@ -53,6 +62,15 @@ function formatDate(value: string | null) {
 export default async function AdminDashboardPage() {
   await connection();
 
+  // Trang và layout được render độc lập nên phải tự kiểm tra phiên.
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/dang-nhap");
+  }
+
+  const isAdmin = user.role === "ADMIN";
+
   let data: AdminFeedbackResponse | null = null;
   let error = "";
 
@@ -62,6 +80,7 @@ export default async function AdminDashboardPage() {
       {
         page: 1,
         pageSize: 5,
+        actorUserId: user.userId,
       }
     );
 
@@ -74,6 +93,29 @@ export default async function AdminDashboardPage() {
   }
 
   const stats = data?.stats;
+  const unassigned = stats?.UNASSIGNED ?? 0;
+  const myUnitOpen = stats?.MY_UNIT_OPEN ?? 0;
+  const unitName = data?.viewer?.unitName || "";
+
+  const notice = isAdmin
+    ? {
+        text: unassigned
+          ? `Có ${unassigned.toLocaleString("vi-VN")} góp ý cần xử lý chưa được phân công đơn vị.`
+          : "Tất cả góp ý cần xử lý đã được phân công.",
+        href: unassigned ? "/quan-tri/danh-sach?unit=NONE" : "",
+        action: "Phân công ngay",
+      }
+    : unitName
+      ? {
+          text: `${unitName}: ${myUnitOpen.toLocaleString("vi-VN")} góp ý cần xử lý.`,
+          href: "/quan-tri/danh-sach",
+          action: "Xem góp ý của đơn vị",
+        }
+      : {
+          text: "Tài khoản của bạn chưa được gán đơn vị nên chỉ có thể xem góp ý. Vui lòng liên hệ ADMIN.",
+          href: "",
+          action: "",
+        };
 
   const cards = [
   {
@@ -150,6 +192,22 @@ export default async function AdminDashboardPage() {
         </div>
       )}
 
+      {/* Phân công đơn vị */}
+      {!error && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-[#DCE4C8] bg-[#F5F7EF] p-5 sm:flex-row sm:items-center sm:justify-between">
+          <p className="font-semibold text-[#35451A]">{notice.text}</p>
+
+          {notice.href && (
+            <Link
+              href={notice.href}
+              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-[#4B5320] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#384016]"
+            >
+              {notice.action}
+            </Link>
+          )}
+        </div>
+      )}
+
       {/* Các thẻ thống kê */}
       <section className="grid grid-cols-2 gap-2 sm:gap-4 xl:grid-cols-3">
         {cards.map((card) => (
@@ -199,7 +257,7 @@ export default async function AdminDashboardPage() {
           </div>
 
           <Link
-            href="/quan-tri/danh-sach"
+            href="/quan-tri/danh-sach?unit="
             className="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#4B5320] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#384016]"
           >
             Xem tất cả góp ý
@@ -247,6 +305,8 @@ export default async function AdminDashboardPage() {
                         <span className="font-mono">{item.feedbackId}</span>
                         <span className="mx-2 text-slate-300">|</span>
                         <span>{formatDate(item.createdAt)}</span>
+                        <span className="mx-2 text-slate-300">|</span>
+                        <span>{item.assignedUnitName || "Chưa phân công"}</span>
                       </p>
                     </div>
 

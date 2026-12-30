@@ -1,0 +1,20 @@
+/**
+ * Chuyển errorCode của Apps Script thành HTTP status.
+ * fallback dùng khi Apps Script không trả errorCode.
+ */
+const STATUS_BY_ERROR_CODE: Record<string, number> = {
+  INVALID_INPUT: 400,
+  UNAUTHORIZED: 401,
+  FORBIDDEN: 403,
+  NOT_FOUND: 404,
+  CONFLICT: 409,
+  SYSTEM_ERROR: 502,
+  BUSY: 503,
+};
+
+export function getErrorStatus(
+  errorCode: string | undefined,
+  fallback: number
+): number {
+  return (errorCode && STATUS_BY_ERROR_CODE[errorCode]) || fallback;
+}

@@ -9,6 +9,7 @@ import { unstable_rethrow } from "next/navigation";
 
 import { requireAdminUser } from "@/lib/auth";
 import { hashPassword } from "@/lib/security";
+import { getErrorStatus } from "@/lib/api-error";
 import { callAppsScript } from "@/lib/app-script";
 
 type RouteContext = {
@@ -20,6 +21,7 @@ type RouteContext = {
 type AppsScriptResponse = {
   success: boolean;
   message?: string;
+  errorCode?: string;
 };
 
 function isSameOrigin(request: NextRequest): boolean {
@@ -46,7 +48,7 @@ export async function POST(
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
-        { success: false, message: "Invalid request origin." },
+        { success: false, message: "Nguồn yêu cầu không hợp lệ." },
         { status: 403 }
       );
     }
@@ -117,7 +119,7 @@ export async function POST(
           success: false,
           message: result.message || "Không thể đặt lại mật khẩu.",
         },
-        { status: 400 }
+        { status: getErrorStatus(result.errorCode, 400) }
       );
     }
 

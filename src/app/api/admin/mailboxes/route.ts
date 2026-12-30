@@ -8,6 +8,7 @@ import {
 import { unstable_rethrow } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth";
+import { getErrorStatus } from "@/lib/api-error";
 import { callAppsScript } from "@/lib/app-script";
 
 type MailboxStats = {
@@ -124,7 +125,7 @@ export async function GET() {
     if (!result.success) {
       return jsonError(
         result.message || "Không thể tải danh sách hòm thư.",
-        result.errorCode === "FORBIDDEN" ? 403 : 502
+        getErrorStatus(result.errorCode, 502)
       );
     }
 
@@ -233,7 +234,7 @@ export async function POST(request: NextRequest) {
     if (!result.success) {
       return jsonError(
         result.message || "Không thể tạo hòm thư.",
-        result.errorCode === "FORBIDDEN" ? 403 : 400
+        getErrorStatus(result.errorCode, 400)
       );
     }
 
@@ -354,7 +355,7 @@ export async function PATCH(request: NextRequest) {
     if (!result.success) {
       return jsonError(
         result.message || "Không thể cập nhật hòm thư.",
-        result.errorCode === "FORBIDDEN" ? 403 : 400
+        getErrorStatus(result.errorCode, 400)
       );
     }
 

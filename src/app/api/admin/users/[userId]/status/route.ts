@@ -8,6 +8,7 @@ import {
 import { unstable_rethrow } from "next/navigation";
 
 import { requireAdminUser } from "@/lib/auth";
+import { getErrorStatus } from "@/lib/api-error";
 import { callAppsScript } from "@/lib/app-script";
 
 type RouteContext = {
@@ -19,6 +20,7 @@ type RouteContext = {
 type AppsScriptResponse = {
   success: boolean;
   message?: string;
+  errorCode?: string;
 };
 
 function isSameOrigin(request: NextRequest): boolean {
@@ -45,7 +47,7 @@ export async function PATCH(
   try {
     if (!isSameOrigin(request)) {
       return NextResponse.json(
-        { success: false, message: "Invalid request origin." },
+        { success: false, message: "Nguồn yêu cầu không hợp lệ." },
         { status: 403 }
       );
     }
@@ -111,7 +113,7 @@ export async function PATCH(
           success: false,
           message: result.message || "Không thể cập nhật trạng thái.",
         },
-        { status: 400 }
+        { status: getErrorStatus(result.errorCode, 400) }
       );
     }
 

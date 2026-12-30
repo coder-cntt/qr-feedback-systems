@@ -70,7 +70,7 @@ export async function GET(request: Request) {
       return NextResponse.json(
         {
           success: false,
-          message: result.message || "Unable to load public feedback.",
+          message: result.message || "Không thể tải danh sách góp ý công khai. Vui lòng thử lại sau.",
         },
         { status: 502 }
       );
@@ -85,7 +85,7 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         success: false,
-        message: "Unable to load public feedback.",
+        message: "Không thể tải danh sách góp ý công khai. Vui lòng thử lại sau.",
       },
       { status: 502 }
     );

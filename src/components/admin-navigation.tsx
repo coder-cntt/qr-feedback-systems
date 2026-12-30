@@ -12,6 +12,12 @@ const adminLinks = [
   { href: "/quan-tri/danh-sach", label: "Danh sách góp ý", icon: "☷" },
   { href: "/quan-tri/hom-thu", label: "Quản lý hòm thư", icon: "▣" },
   {
+    href: "/quan-tri/don-vi",
+    label: "Quản lý đơn vị",
+    icon: "⚑",
+    adminOnly: true,
+  },
+  {
     href: "/quan-tri/tai-khoan",
     label: "Quản lý tài khoản",
     icon: "♙",

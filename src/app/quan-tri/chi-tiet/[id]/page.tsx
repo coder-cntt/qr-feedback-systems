@@ -11,12 +11,19 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useSnackbar } from "@/components/snackbar";
 import { FEEDBACK_UPDATED_EVENT } from "@/components/pending-feedback-notice";
 
+import AssignUnitForm from "@/components/assign-unit-form";
+import { useUnits } from "@/lib/admin-client";
+
 type Feedback = {
   feedbackId: string;
   mailboxId: string;
   mailboxName: string;
   location: string;
   description?: string;
+  assignedUnitId: string;
+  assignedUnitName: string;
+  canProcess: boolean;
+  canUnassign: boolean;
   content: string;
   status: string;
   isPublic: boolean;
@@ -44,11 +51,13 @@ type FeedbackHistory = {
   createdAt: string | null;
 };
 
-type Sender = {
-  name: string;
-  phone: string;
-  rank: string;
-  unit: string;
+type AssignmentHistory = {
+  historyId: string;
+  fromUnitName: string;
+  toUnitName: string;
+  changedByName: string;
+  note: string;
+  createdAt: string | null;
 };
 
 type DetailResult = {
@@ -57,7 +66,7 @@ type DetailResult = {
   feedback?: Feedback;
   responses?: FeedbackResponse[];
   history?: FeedbackHistory[];
-  sender?: Sender | null;
+  assignments?: AssignmentHistory[];
 };
 
 const STATUS_OPTIONS = [
@@ -109,6 +118,9 @@ export default function FeedbackDetailPage() {
   const [history, setHistory] = useState<FeedbackHistory[]>([]);
   const [sender, setSender] = useState<Sender | null>(null);
 
+  const [assignments, setAssignments] = useState<AssignmentHistory[]>([]);
+  const { units, error: unitsError } = useUnits();
+
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -143,7 +155,7 @@ export default function FeedbackDetailPage() {
       setFeedback(result.feedback);
       setResponses(result.responses || []);
       setHistory(result.history || []);
-      setSender(result.sender || null);
+      setAssignments(result.assignments || []);
       setNewStatus(result.feedback.status);
     } catch (err) {
       setError(
@@ -514,6 +526,7 @@ export default function FeedbackDetailPage() {
               </p>
             </div>
 
+            {feedback.canProcess && (
             <button
               type="button"
               onClick={handleToggleVisibility}
@@ -530,11 +543,81 @@ export default function FeedbackDetailPage() {
                   ? "Chuyển về riêng tư"
                   : "Công khai góp ý"}
             </button>
+            )}
           </div>
         </div>
       </section>
 
+      {/* Đơn vị giải quyết */}
+      <section className="overflow-hidden rounded-2xl border border-[#DCE4C8] bg-white shadow-sm">
+        <div className="border-b border-[#E5EBD8] bg-[#F5F7EF] px-5 py-4 sm:px-6">
+          <h3 className="text-lg font-extrabold text-[#35451A]">
+            Đơn vị giải quyết
+          </h3>
+          <p className="mt-1 font-semibold text-slate-800">
+            {feedback.assignedUnitName || "Chưa phân công"}
+          </p>
+        </div>
+
+        <div className="space-y-4 p-5 sm:p-6">
+          {unitsError && (
+            <p role="alert" className="text-sm text-red-700">
+              {unitsError}
+            </p>
+          )}
+
+          {feedback.canProcess ? (
+            <AssignUnitForm
+              feedbackId={feedback.feedbackId}
+              currentUnitId={feedback.assignedUnitId}
+              units={units}
+              canUnassign={feedback.canUnassign}
+              showNote
+              onDone={async (message) => {
+                await loadDetail();
+                setSuccess(message);
+              }}
+            />
+          ) : (
+            <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
+              {feedback.assignedUnitId
+                ? "Góp ý này thuộc đơn vị khác nên bạn chỉ có thể xem."
+                : "Góp ý này chưa được ADMIN phân công nên bạn chỉ có thể xem."}
+            </p>
+          )}
+
+          {assignments.length > 0 && (
+            <div className="space-y-3 border-t border-slate-100 pt-4">
+              <h4 className="text-sm font-semibold text-slate-700">
+                Lịch sử phân công ({assignments.length})
+              </h4>
+
+              {assignments.map((item) => (
+                <div
+                  key={item.historyId}
+                  className="rounded-lg bg-[#F5F7EF] px-4 py-3"
+                >
+                  <p className="text-sm font-semibold text-slate-800">
+                    {item.fromUnitName || "Chưa phân công"} →{" "}
+                    {item.toUnitName || "Chưa phân công"}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {item.changedByName} · {formatDate(item.createdAt)}
+                  </p>
+                  {item.note && (
+                    <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-600">
+                      Ghi chú: {item.note}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
     {/* Xử lý góp ý */}
+    {feedback.canProcess && (
     <section className="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
       <div className="border-b border-amber-100 bg-gradient-to-r from-amber-50 to-white px-5 py-4 sm:px-6">
         <h3 className="text-lg font-extrabold text-amber-950">
@@ -619,6 +702,7 @@ export default function FeedbackDetailPage() {
         </form>
       </div>
     </section>
+    )}
 
       {/* Danh sách phản hồi */}
       {/* Lịch sử xử lý: phản hồi và trạng thái trong cùng một khung */}
