@@ -62,7 +62,7 @@ export default function LookupPage() {
     const code = feedbackId.trim();
 
     if (!code) {
-      setError("Vui lòng nhập FeedbackID.");
+      setError("Vui lòng nhập mã tra cứu.");
       return;
     }
 
@@ -121,10 +121,13 @@ export default function LookupPage() {
             <input
               id="feedbackId"
               type="text"
+              autoCapitalize="characters"
+              autoComplete="off"
+              spellCheck={false}
               value={feedbackId}
               onChange={(event) => setFeedbackId(event.target.value)}
               maxLength={200}
-              placeholder="Nhập mã tra cứu của bạn"
+              placeholder="Ví dụ: SD330-HT001-000001"
               className="public-input"
             />
           </div>

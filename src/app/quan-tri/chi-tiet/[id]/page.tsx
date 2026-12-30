@@ -38,12 +38,20 @@ type FeedbackHistory = {
   createdAt: string | null;
 };
 
+type Sender = {
+  name: string;
+  phone: string;
+  rank: string;
+  unit: string;
+};
+
 type DetailResult = {
   success: boolean;
   message?: string;
   feedback?: Feedback;
   responses?: FeedbackResponse[];
   history?: FeedbackHistory[];
+  sender?: Sender | null;
 };
 
 const STATUS_OPTIONS = [
@@ -102,6 +110,7 @@ export default function FeedbackDetailPage() {
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [responses, setResponses] = useState<FeedbackResponse[]>([]);
   const [history, setHistory] = useState<FeedbackHistory[]>([]);
+  const [sender, setSender] = useState<Sender | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -136,6 +145,7 @@ export default function FeedbackDetailPage() {
       setFeedback(result.feedback);
       setResponses(result.responses || []);
       setHistory(result.history || []);
+      setSender(result.sender || null);
       setNewStatus(result.feedback.status);
     } catch (err) {
       setError(
@@ -451,6 +461,30 @@ export default function FeedbackDetailPage() {
               </p>
             </div>
           </div>
+
+          {sender && (
+            <div className="mt-6 border-t border-slate-100 pt-5">
+              <p className="text-sm font-semibold text-slate-700">
+                Thông tin người gửi (chỉ quản trị viên, người gửi tự khai)
+              </p>
+
+              <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+                {[
+                  ["Họ và tên", sender.name],
+                  ["Số điện thoại", sender.phone],
+                  ["Cấp bậc", sender.rank],
+                  ["Đơn vị", sender.unit],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-xs text-slate-500">{label}</dt>
+                    <dd className="mt-1 break-words font-medium text-slate-800">
+                      {value || "Không có"}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
 
           <div className="mt-6 border-t border-slate-100 pt-5">
             <p className="text-sm font-semibold text-slate-700">

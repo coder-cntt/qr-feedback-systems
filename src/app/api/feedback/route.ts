@@ -60,6 +60,26 @@ export async function POST(request: NextRequest) {
       ? data.content.trim()
       : "";
 
+  const textField = (value: unknown) =>
+    typeof value === "string" ? value.trim() : "";
+
+  const senderName = textField(data.senderName);
+  const senderPhone = textField(data.senderPhone);
+  const senderRank = textField(data.senderRank);
+  const senderUnit = textField(data.senderUnit);
+
+  if (
+    senderName.length > 100 ||
+    senderPhone.length > 20 ||
+    senderRank.length > 50 ||
+    senderUnit.length > 100
+  ) {
+    return NextResponse.json(
+      { success: false, message: "Thông tin người gửi quá dài." },
+      { status: 400 }
+    );
+  }
+
   if (!mailboxId) {
     return NextResponse.json(
       { success: false, message: "Thiếu mã hộp thư." },
@@ -150,6 +170,10 @@ export async function POST(request: NextRequest) {
       {
         mailboxId,
         content,
+        senderName,
+        senderPhone,
+        senderRank,
+        senderUnit,
       }
     );
 

@@ -1,16 +1,5 @@
 import Image from "next/image";
-import { cacheLife } from "next/cache";
-
-// Lấy năm trong cache để tương thích với cacheComponents, làm mới mỗi ngày.
-async function CurrentYear() {
-  "use cache";
-  cacheLife("days");
-
-  return new Intl.DateTimeFormat("en", {
-    year: "numeric",
-    timeZone: "Asia/Ho_Chi_Minh",
-  }).format(new Date());
-}
+import CurrentYear from "@/components/current-year";
 
 export default function SiteFooter() {
   return (
@@ -28,7 +17,7 @@ export default function SiteFooter() {
           </div>
 
           <div className="min-w-0">
-            <p className="font-extrabold tracking-wide">SƯ ĐOÀN 330</p>
+            <p className="text-lg font-bold tracking-wide">SƯ ĐOÀN 330</p>
             <p className="text-xs text-lime-100/80">
               © <CurrentYear /> · Công khai - Minh bạch
             </p>

@@ -14,6 +14,55 @@ function safeSheetText(value) {
 }
 
 
+const SENDER_HEADERS = [
+  "SenderName",
+  "SenderPhone",
+  "SenderRank",
+  "SenderUnit"
+];
+
+/**
+ * Tự thêm các cột người gửi còn thiếu vào cuối Sheet Feedbacks.
+ */
+function ensureSenderColumns_(sheet) {
+  const lock = LockService.getScriptLock();
+
+  try {
+    lock.waitLock(10000);
+
+    const headers = sheet
+      .getRange(1, 1, 1, sheet.getLastColumn())
+      .getValues()[0]
+      .map(header => String(header).trim());
+
+    const missing = SENDER_HEADERS.filter(
+      header => !headers.includes(header)
+    );
+
+    if (missing.length === 0) return;
+
+    const lastNeeded = headers.length + missing.length;
+
+    if (sheet.getMaxColumns() < lastNeeded) {
+      sheet.insertColumnsAfter(
+        sheet.getMaxColumns(),
+        lastNeeded - sheet.getMaxColumns()
+      );
+    }
+
+    sheet
+      .getRange(1, headers.length + 1, 1, missing.length)
+      .setValues([missing]);
+
+    SpreadsheetApp.flush();
+  } finally {
+    if (lock.hasLock()) {
+      lock.releaseLock();
+    }
+  }
+}
+
+
 /**
  * Kiểm tra Apps Script có truy cập được Spreadsheet
  * và các Sheet cần thiết hay không.
@@ -559,6 +608,11 @@ function createFeedback(input) {
     throw new Error("Nội dung góp ý không được vượt quá 5000 ký tự.");
   }
 
+  const senderName = String(input.senderName || "").trim().slice(0, 100);
+  const senderPhone = String(input.senderPhone || "").trim().slice(0, 20);
+  const senderRank = String(input.senderRank || "").trim().slice(0, 50);
+  const senderUnit = String(input.senderUnit || "").trim().slice(0, 100);
+
   // 2. Kiểm tra hộp thư
   const mailboxResult = getMailboxById(mailboxId);
 
@@ -585,11 +639,13 @@ function createFeedback(input) {
     throw new Error("Không tìm thấy Sheet Feedbacks.");
   }
 
-  const lastColumn = sheet.getLastColumn();
-
-  if (lastColumn < 1) {
+  if (sheet.getLastColumn() < 1) {
     throw new Error("Sheet Feedbacks chưa có tiêu đề cột.");
   }
+
+  ensureSenderColumns_(sheet);
+
+  const lastColumn = sheet.getLastColumn();
 
   const headers = sheet
     .getRange(1, 1, 1, lastColumn)
@@ -714,7 +770,12 @@ function createFeedback(input) {
       IsPublic: false,
       CreatedAt: now,
       UpdatedAt: now,
-      RespondedAt: ""
+      RespondedAt: "",
+      SenderName: safeSheetText(senderName),
+      // Dấu nháy giữ số 0 ở đầu số điện thoại.
+      SenderPhone: senderPhone ? "'" + senderPhone : "",
+      SenderRank: safeSheetText(senderRank),
+      SenderUnit: safeSheetText(senderUnit)
     };
 
     const row = headers.map(header =>
@@ -3108,8 +3169,10 @@ function getAdminFeedbackDetail(input) {
   }
 
   // Xác thực ADMIN hoặc STAFF đang hoạt động.
+  let operator;
+
   try {
-    requireActiveFeedbackOperator_(actorUserId);
+    operator = requireActiveFeedbackOperator_(actorUserId);
   } catch (error) {
     return {
       success: false,
@@ -3299,7 +3362,16 @@ function getAdminFeedbackDetail(input) {
       respondedAt: toIso(feedback.RespondedAt)
     },
     responses: feedbackResponses,
-    history: feedbackHistory
+    history: feedbackHistory,
+    // Thông tin người gửi chỉ trả cho tài khoản ADMIN.
+    sender: operator.role === "ADMIN"
+      ? {
+          name: String(feedback.SenderName || ""),
+          phone: String(feedback.SenderPhone || ""),
+          rank: String(feedback.SenderRank || ""),
+          unit: String(feedback.SenderUnit || "")
+        }
+      : null
   };
 }
 

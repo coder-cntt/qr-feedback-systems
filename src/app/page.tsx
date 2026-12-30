@@ -57,7 +57,7 @@ export default function HomePage() {
               Hệ thống tiếp nhận ý kiến đóng góp
             </div>
 
-            <h1 className="max-w-[680px] font-sans text-2xl font-extrabold leading-[1.25] tracking-tight text-white [text-wrap:balance] sm:text-4xl lg:text-[2.65rem] xl:text-[2.9rem]">
+            <h1 className="max-w-[680px] text-2xl font-extrabold leading-[1.25] tracking-tight text-white [text-wrap:balance] sm:text-4xl lg:text-[2.65rem] xl:text-[2.9rem]">
               <span className="block">
                 Lắng nghe ý kiến của bạn,
               </span>
