@@ -7,7 +7,8 @@ import {
   getFeedbackStatusClass,
   getFeedbackStatusLabel,
 } from "@/lib/feedback-status";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
+import { FEEDBACK_UPDATED_EVENT } from "@/components/pending-feedback-notice";
 
 type Feedback = {
   feedbackId: string;
@@ -84,6 +85,12 @@ function formatDate(value: string | null) {
 export default function FeedbackDetailPage() {
   const params = useParams<{ id: string }>();
   const feedbackId = params.id;
+
+  // Giữ bộ lọc khi quay lại danh sách.
+  const listStatus = useSearchParams().get("status");
+  const listHref = listStatus
+    ? `/quan-tri/danh-sach?status=${encodeURIComponent(listStatus)}`
+    : "/quan-tri/danh-sach";
 
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [responses, setResponses] = useState<FeedbackResponse[]>([]);
@@ -237,6 +244,8 @@ export default function FeedbackDetailPage() {
         }
       }
 
+      window.dispatchEvent(new Event(FEEDBACK_UPDATED_EVENT));
+
       // Tải lại dữ liệu sau khi xử lý.
       await loadDetail();
 
@@ -317,7 +326,7 @@ export default function FeedbackDetailPage() {
         </p>
 
         <Link
-          href="/quan-tri/danh-sach"
+          href={listHref}
           className="mt-5 inline-block text-sm font-semibold text-primary-dark hover:underline"
         >
           ← Quay lại danh sách góp ý
@@ -333,7 +342,7 @@ export default function FeedbackDetailPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <Link
-              href="/quan-tri/danh-sach"
+              href={listHref}
               className="inline-flex items-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-[#536329] shadow-sm transition hover:bg-[#E8EED9]"
             >
               ← Quay lại danh sách

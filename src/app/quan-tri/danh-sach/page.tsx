@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   getFeedbackStatusClass,
   getFeedbackStatusLabel,
@@ -73,8 +74,22 @@ export default function FeedbackListPage() {
   const [items, setItems] = useState<FeedbackItem[]>([]);
   const [keyword, setKeyword] = useState("");
   const [appliedKeyword, setAppliedKeyword] = useState("");
-  const [status, setStatus] = useState("");
+
+  // Trạng thái lọc nằm trên URL để thông báo có thể dẫn thẳng tới.
+  const router = useRouter();
+  const requestedStatus = useSearchParams().get("status") || "";
+  const status = STATUS_OPTIONS.some((item) => item.value === requestedStatus)
+    ? requestedStatus
+    : "";
+
   const [page, setPage] = useState(1);
+  const [pageStatus, setPageStatus] = useState(status);
+
+  // Đổi bộ lọc thì quay về trang đầu.
+  if (pageStatus !== status) {
+    setPageStatus(status);
+    setPage(1);
+  }
 
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -160,8 +175,10 @@ export default function FeedbackListPage() {
   }
 
   function handleStatusChange(value: string) {
-    setStatus(value);
-    setPage(1);
+    router.replace(
+      value ? `/quan-tri/danh-sach?status=${value}` : "/quan-tri/danh-sach",
+      { scroll: false }
+    );
   }
 
   return (
@@ -361,7 +378,7 @@ export default function FeedbackListPage() {
 
                   <div className="flex shrink-0 items-center">
                     <Link
-                      href={`/quan-tri/chi-tiet/${encodeURIComponent(item.feedbackId)}`}
+                      href={`/quan-tri/chi-tiet/${encodeURIComponent(item.feedbackId)}${status ? `?status=${status}` : ""}`}
                       className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-primary px-4 py-2 text-sm font-semibold text-primary transition hover:bg-primary hover:text-white sm:w-auto"
                     >
                       Xem chi tiết

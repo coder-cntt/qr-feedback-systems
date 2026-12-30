@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import AdminNavigation from "@/components/admin-navigation";
 import { getCurrentUser } from "@/lib/auth";
 import LogoutButton from "@/components/logout-button";
+import PendingFeedbackNotice from "@/components/pending-feedback-notice";
 
 export const metadata: Metadata = {
   title: {
@@ -72,6 +73,8 @@ export default async function AdminLayout({
 
           <LogoutButton />
         </div>
+
+        <PendingFeedbackNotice />
 
         <div className="grid items-start gap-4 md:grid-cols-[240px_minmax(0,1fr)] md:gap-8">
           <AdminNavigation isAdmin={user.role === "ADMIN"} />
