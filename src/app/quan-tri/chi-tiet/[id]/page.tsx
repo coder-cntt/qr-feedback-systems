@@ -3,7 +3,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import {
+  getFeedbackStatusClass,
+  getFeedbackStatusLabel,
+} from "@/lib/feedback-status";
+import { useParams, useSearchParams } from "next/navigation";
+import { useSnackbar } from "@/components/snackbar";
+import { FEEDBACK_UPDATED_EVENT } from "@/components/pending-feedback-notice";
 
 import AssignUnitForm from "@/components/assign-unit-form";
 import { useUnits } from "@/lib/admin-client";
@@ -64,35 +70,20 @@ type DetailResult = {
 };
 
 const STATUS_OPTIONS = [
-  { value: "NEW", label: "Mới" },
+  { value: "NEW", label: "Mới tiếp nhận" },
   { value: "IN_PROGRESS", label: "Đang xử lý" },
   { value: "RESOLVED", label: "Đã giải quyết" },
-  { value: "REJECTED", label: "Từ chối" },
+  { value: "REJECTED", label: "Đã từ chối" },
 ];
 
-function getStatusLabel(status: string) {
-  return (
-    STATUS_OPTIONS.find((item) => item.value === status)?.label ||
-    status
-  );
-}
-
-function getStatusStyle(status: string) {
+function statusUpdatedMessage(feedbackId: string, status: string) {
   switch (status) {
-    case "NEW":
-      return "bg-blue-100 text-blue-700";
-
-    case "IN_PROGRESS":
-      return "bg-amber-100 text-amber-700";
-
     case "RESOLVED":
-      return "bg-green-100 text-green-700";
-
+      return `Đã giải quyết góp ý ${feedbackId}`;
     case "REJECTED":
-      return "bg-red-100 text-red-700";
-
+      return `Đã từ chối góp ý ${feedbackId}`;
     default:
-      return "bg-slate-100 text-slate-700";
+      return `Đã chuyển góp ý ${feedbackId} sang "${getFeedbackStatusLabel(status)}"`;
   }
 }
 
@@ -116,9 +107,16 @@ export default function FeedbackDetailPage() {
   const params = useParams<{ id: string }>();
   const feedbackId = params.id;
 
+  // Giữ bộ lọc khi quay lại danh sách.
+  const listStatus = useSearchParams().get("status");
+  const listHref = listStatus
+    ? `/quan-tri/danh-sach?status=${encodeURIComponent(listStatus)}`
+    : "/quan-tri/danh-sach";
+
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [responses, setResponses] = useState<FeedbackResponse[]>([]);
   const [history, setHistory] = useState<FeedbackHistory[]>([]);
+  const [sender, setSender] = useState<Sender | null>(null);
 
   const [assignments, setAssignments] = useState<AssignmentHistory[]>([]);
   const { units, error: unitsError } = useUnits();
@@ -126,7 +124,8 @@ export default function FeedbackDetailPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
+  const [formError, setFormError] = useState("");
+  const { snackbar, showSnackbar } = useSnackbar();
 
   const [newResponse, setNewResponse] = useState("");
   const [newStatus, setNewStatus] = useState("NEW");
@@ -185,18 +184,17 @@ export default function FeedbackDetailPage() {
     const isStatusChanged = newStatus !== feedback.status;
 
     if (!isStatusChanged && !content) {
-      setError("Vui lòng thay đổi trạng thái hoặc nhập nội dung phản hồi.");
+      setFormError("Vui lòng thay đổi trạng thái hoặc nhập nội dung phản hồi.");
       return;
     }
 
     if (content.length > 5000) {
-      setError("Nội dung phản hồi không được vượt quá 5000 ký tự.");
+      setFormError("Nội dung phản hồi không được vượt quá 5000 ký tự.");
       return;
     }
 
     setSubmitting(true);
-    setError("");
-    setSuccess("");
+    setFormError("");
 
     const errors: string[] = [];
     let statusUpdated = false;
@@ -270,17 +268,28 @@ export default function FeedbackDetailPage() {
         }
       }
 
+      window.dispatchEvent(new Event(FEEDBACK_UPDATED_EVENT));
+
       // Tải lại dữ liệu sau khi xử lý.
       await loadDetail();
 
+      const statusMessage = statusUpdatedMessage(feedback.feedbackId, newStatus);
+
       if (errors.length > 0) {
-        setError(errors.join(" "));
-      } else if (statusUpdated && responseSent) {
-        setSuccess("Đã cập nhật trạng thái và gửi phản hồi thành công.");
+        // Nói rõ phần nào đã xong khi chỉ một trong hai việc bị lỗi.
+        const done = statusUpdated
+          ? `${statusMessage}, nhưng chưa gửi được phản hồi. `
+          : responseSent
+            ? "Đã gửi phản hồi, nhưng chưa đổi được trạng thái. "
+            : "";
+
+        showSnackbar(done + errors.join(" "), "error");
       } else if (statusUpdated) {
-        setSuccess("Đã cập nhật trạng thái thành công.");
+        showSnackbar(
+          responseSent ? `${statusMessage} và gửi phản hồi.` : `${statusMessage}.`
+        );
       } else if (responseSent) {
-        setSuccess("Đã gửi phản hồi thành công.");
+        showSnackbar(`Đã gửi phản hồi cho góp ý ${feedback.feedbackId}.`);
       }
     } finally {
       setSubmitting(false);
@@ -299,8 +308,6 @@ export default function FeedbackDetailPage() {
     if (!feedback || visibilitySubmitting) return;
 
     setVisibilitySubmitting(true);
-    setError("");
-    setSuccess("");
 
     try {
       const response = await fetch(
@@ -330,12 +337,17 @@ export default function FeedbackDetailPage() {
           : current
       );
 
-      setSuccess(result.message || "Đã cập nhật trạng thái công khai.");
+      showSnackbar(
+        result.isPublic
+          ? `Đã công khai góp ý ${feedback.feedbackId}.`
+          : `Đã chuyển góp ý ${feedback.feedbackId} về riêng tư.`
+      );
     } catch (err) {
-      setError(
+      showSnackbar(
         err instanceof Error
           ? err.message
-          : "Đã xảy ra lỗi khi thay đổi trạng thái công khai."
+          : "Đã xảy ra lỗi khi thay đổi trạng thái công khai.",
+        "error"
       );
     } finally {
       setVisibilitySubmitting(false);
@@ -350,7 +362,7 @@ export default function FeedbackDetailPage() {
         </p>
 
         <Link
-          href="/quan-tri/danh-sach"
+          href={listHref}
           className="mt-5 inline-block text-sm font-semibold text-primary-dark hover:underline"
         >
           ← Quay lại danh sách góp ý
@@ -366,7 +378,7 @@ export default function FeedbackDetailPage() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <Link
-              href="/quan-tri/danh-sach"
+              href={listHref}
               className="inline-flex items-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-[#536329] shadow-sm transition hover:bg-[#E8EED9]"
             >
               ← Quay lại danh sách
@@ -385,9 +397,9 @@ export default function FeedbackDetailPage() {
           </div>
 
           <span
-            className={`w-fit rounded-xl px-4 py-2 text-sm font-bold shadow-sm ${getStatusStyle(feedback.status)}`}
+            className={`w-fit shrink-0 rounded-xl border px-4 py-2 text-sm font-bold shadow-sm ${getFeedbackStatusClass(feedback.status)}`}
           >
-            {getStatusLabel(feedback.status)}
+            {getFeedbackStatusLabel(feedback.status)}
           </span>
         </div>
       </div>
@@ -399,19 +411,13 @@ export default function FeedbackDetailPage() {
         </div>
       )}
 
-      {success && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-4 text-sm text-green-700">
-          {success}
-        </div>
-      )}
-
       {/* Nội dung góp ý */}
-      <section className="overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-sm">
-        <div className="border-b border-blue-100 bg-gradient-to-r from-blue-50 to-white px-5 py-4 sm:px-6">
-          <h3 className="text-lg font-extrabold text-blue-950">
+      <section className="overflow-hidden rounded-2xl border border-[#DCE4C8] bg-white shadow-sm">
+        <div className="border-b border-[#E5EBD8] bg-gradient-to-r from-[#F5F7EF] to-white px-5 py-4 sm:px-6">
+          <h3 className="text-lg font-extrabold text-[#35451A]">
             Nội dung góp ý
           </h3>
-          <p className="mt-1 text-sm text-blue-700">
+          <p className="mt-1 text-sm text-primary">
             Thông tin người gửi và nội dung ý kiến đóng góp
           </p>
         </div>
@@ -473,12 +479,36 @@ export default function FeedbackDetailPage() {
             </div>
           </div>
 
+          {sender && (
+            <div className="mt-6 border-t border-slate-100 pt-5">
+              <p className="text-sm font-semibold text-slate-700">
+                Thông tin người gửi (chỉ quản trị viên, người gửi tự khai)
+              </p>
+
+              <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+                {[
+                  ["Họ và tên", sender.name],
+                  ["Số điện thoại", sender.phone],
+                  ["Cấp bậc", sender.rank],
+                  ["Đơn vị", sender.unit],
+                ].map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-xs text-slate-500">{label}</dt>
+                    <dd className="mt-1 break-words font-medium text-slate-800">
+                      {value || "Không có"}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+
           <div className="mt-6 border-t border-slate-100 pt-5">
             <p className="text-sm font-semibold text-slate-700">
               Nội dung người gửi
             </p>
 
-            <div className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-blue-200 border-l-4 border-l-blue-500 bg-blue-50 p-5 text-base font-medium leading-8 text-slate-800">
+            <div className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-[#DCE4C8] border-l-4 border-l-primary bg-[#F5F7EF] p-5 text-base font-medium leading-8 text-slate-800">
               {feedback.content}
             </div>
           </div>
@@ -489,7 +519,7 @@ export default function FeedbackDetailPage() {
                 Trạng thái công khai
               </p>
 
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-slate-600">
                 {feedback.isPublic
                   ? "Góp ý và toàn bộ phản hồi đang được công khai."
                   : "Góp ý và toàn bộ phản hồi đang ở chế độ riêng tư."}
@@ -503,8 +533,8 @@ export default function FeedbackDetailPage() {
               disabled={visibilitySubmitting}
               className={`min-h-11 w-full rounded-lg px-5 py-2.5 text-sm font-bold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${
                 feedback.isPublic
-                  ? "bg-amber-600 hover:bg-amber-700"
-                  : "bg-emerald-600 hover:bg-emerald-700"
+                  ? "bg-amber-700 hover:bg-amber-800"
+                  : "bg-emerald-700 hover:bg-emerald-800"
               }`}
             >
               {visibilitySubmitting
@@ -617,7 +647,7 @@ export default function FeedbackDetailPage() {
               value={newStatus}
               onChange={(event) => setNewStatus(event.target.value)}
               disabled={submitting}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm"
             >
               {STATUS_OPTIONS.map((item) => (
                 <option key={item.value} value={item.value}>
@@ -644,13 +674,19 @@ export default function FeedbackDetailPage() {
               rows={5}
               disabled={submitting}
               placeholder="Nhập nội dung phản hồi cho ý kiến này..."
-              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm leading-6 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base leading-6 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm sm:leading-6"
             />
 
-            <p className="mt-1 text-right text-xs text-slate-400">
+            <p className="mt-1 text-right text-xs text-slate-500">
               {newResponse.length}/5000
             </p>
           </div>
+
+          {formError && (
+            <p role="alert" className="mt-3 text-sm font-medium text-red-700">
+              {formError}
+            </p>
+          )}
 
           {/* Nút cập nhật duy nhất */}
           <button
@@ -675,7 +711,7 @@ export default function FeedbackDetailPage() {
           <h3 className="text-lg font-extrabold text-[#35451A]">
             Lịch sử xử lý ({responses.length + history.length})
           </h3>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-600">
             Theo dõi các phản hồi và thay đổi trạng thái của góp ý
           </p>
         </div>
@@ -704,7 +740,7 @@ export default function FeedbackDetailPage() {
                         {item.adminName}
                       </p>
 
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-600">
                         {formatDate(item.createdAt)}
                       </p>
                     </div>
@@ -738,11 +774,11 @@ export default function FeedbackDetailPage() {
                     className="rounded-r-xl border-l-4 border-[#82964B] bg-[#F5F7EF] py-3 pl-4 pr-3"
                   >
                     <p className="text-sm font-semibold text-slate-800">
-                      {getStatusLabel(item.oldStatus)} →{" "}
-                      {getStatusLabel(item.newStatus)}
+                      {getFeedbackStatusLabel(item.oldStatus)} →{" "}
+                      {getFeedbackStatusLabel(item.newStatus)}
                     </p>
 
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-600">
                       {item.changedByName} · {formatDate(item.createdAt)}
                     </p>
 
@@ -758,6 +794,8 @@ export default function FeedbackDetailPage() {
           </div>
         </div>
       </section>
+
+      {snackbar}
     </div>
   );
 }

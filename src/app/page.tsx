@@ -25,7 +25,7 @@ export default function HomePage() {
 
         if (!response.ok || !result.success) {
           throw new Error(
-            result.message || "Không thể tải danh sách hộp thư."
+            result.message || "Không thể tải danh sách hòm thư."
           );
         }
 
@@ -33,7 +33,7 @@ export default function HomePage() {
       } catch (err) {
         console.error("Load mailboxes failed:", err);
 
-        setError("Không thể tải danh sách hộp thư. Vui lòng thử lại.");
+        setError("Không thể tải danh sách hòm thư. Vui lòng thử lại.");
       } finally {
         setLoading(false);
       }
@@ -49,40 +49,42 @@ export default function HomePage() {
         <div className="pointer-events-none absolute -right-24 -top-32 h-96 w-96 rounded-full bg-white/5 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-40 left-1/3 h-80 w-80 rounded-full bg-lime-300/10 blur-3xl" />
 
-        <div className="relative mx-auto grid w-full max-w-7xl min-w-0 grid-cols-1 items-center gap-8 px-4 py-12 sm:gap-12 sm:px-6 sm:py-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-16 lg:px-8 lg:py-24">
+        <div className="relative mx-auto grid w-full max-w-7xl min-w-0 grid-cols-1 items-center gap-4 px-4 py-6 sm:gap-12 sm:px-6 sm:py-20 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-16 lg:px-8 lg:py-24">
           {/* Nội dung giới thiệu */}
           <div className="min-w-0">
-            <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-lime-100">
+            <div className="mb-6 hidden items-center sm:inline-flex gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-bold uppercase tracking-[0.18em] text-lime-100">
               <span className="h-2 w-2 rounded-full bg-lime-300" />
               Hệ thống tiếp nhận ý kiến đóng góp
             </div>
 
-            <h1 className="max-w-[680px] font-sans text-3xl font-extrabold leading-[1.2] tracking-tight text-white [text-wrap:balance] sm:text-4xl lg:text-[2.65rem] xl:text-[2.9rem]">
+            <h1 className="max-w-[680px] text-2xl font-extrabold leading-[1.25] tracking-tight text-white [text-wrap:balance] sm:text-4xl lg:text-[2.65rem] xl:text-[2.9rem]">
               <span className="block">
                 Lắng nghe ý kiến của bạn,
               </span>
-              <span className="mt-2 block font-extrabold text-[#D9F99D]">
+              <span className="mt-1 block font-extrabold sm:mt-2 text-[#D9F99D]">
                 cùng nhau cải thiện mỗi ngày.
               </span>
             </h1>
 
-            <p className="mt-6 max-w-xl text-base leading-8 text-white/80 sm:text-lg">
-              Hệ thống tiếp nhận ý kiến đóng góp thông qua mã QR.
+            <p className="mt-3 max-w-xl text-sm leading-6 text-white/80 sm:mt-6 sm:text-lg sm:leading-8">
+              <span className="hidden sm:inline">
+                Hệ thống tiếp nhận ý kiến đóng góp thông qua mã QR.{" "}
+              </span>
               Bạn có thể gửi ý kiến ẩn danh, theo dõi quá trình xử lý
               và xem kết quả phản hồi một cách minh bạch.
             </p>
 
-            <div className="mt-9 flex flex-wrap gap-3">
+            <div className="mt-4 flex flex-wrap gap-3 sm:mt-9">
               <Link
                 href="/tra-cuu"
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-[#D9E6B8] bg-[#D9E6B8] px-7 py-3 font-sans text-sm font-bold !text-[#26320F] shadow-md shadow-black/10 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C5D99A] hover:bg-[#C5D99A] hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9E6B8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#35451a]"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#D9E6B8] sm:min-h-12 bg-[#D9E6B8] px-7 py-3 font-sans text-sm font-bold !text-[#26320F] shadow-md shadow-black/10 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#C5D99A] hover:bg-[#C5D99A] hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9E6B8] focus-visible:ring-offset-2 focus-visible:ring-offset-[#35451a]"
               >
                 <span className="!text-[#26320F]">Tra cứu ý kiến</span>
                 <span aria-hidden="true" className="!text-[#26320F]">→</span>
               </Link>
             </div>
 
-            <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-white/70">
+            <div className="mt-8 hidden flex-wrap gap-x-6 gap-y-3 text-sm text-white/70 sm:flex">
               <span className="flex items-center gap-2">
                 <span className="text-lime-300">✓</span>
                 Gửi góp ý ẩn danh
@@ -94,8 +96,23 @@ export default function HomePage() {
             </div>
           </div>
 
+          {/* Ba bước dạng rút gọn cho điện thoại */}
+          <ol className="grid grid-cols-3 gap-2 sm:hidden">
+            {["Gửi góp ý", "Theo dõi xử lý", "Công khai kết quả"].map(
+              (step, index) => (
+                <li
+                  key={step}
+                  className="rounded-xl bg-white/10 px-1 py-2 text-center text-xs font-semibold leading-4"
+                >
+                  <span className="block text-lime-200">0{index + 1}</span>
+                  {step}
+                </li>
+              )
+            )}
+          </ol>
+
           {/* Bảng giới thiệu chức năng */}
-          <div className="relative mx-auto w-full max-w-[440px] lg:ml-auto lg:mr-0 min-w-0">
+          <div className="relative mx-auto hidden w-full sm:block max-w-[440px] lg:ml-auto lg:mr-0 min-w-0">
             <div className="absolute -inset-4 rounded-[2rem] bg-white/5 blur-xl" />
 
             <div className="relative min-w-0 rounded-3xl border border-white/15 bg-white/[0.09] p-4 shadow-2xl backdrop-blur-md sm:p-6">
@@ -167,7 +184,7 @@ export default function HomePage() {
       </section>
       
       {/* Danh sách góp ý công khai */}
-      <PublicFeedbackSection mailboxes={mailboxes} />
+      <PublicFeedbackSection mailboxes={mailboxes} mailboxesLoading={loading} />
 
       {/* TRA CỨU */}
       <section className="border-y border-slate-200 bg-white">

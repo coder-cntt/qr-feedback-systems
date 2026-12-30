@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import AdminNavigation from "@/components/admin-navigation";
 import { getCurrentUser } from "@/lib/auth";
 import LogoutButton from "@/components/logout-button";
+import PendingFeedbackNotice from "@/components/pending-feedback-notice";
 
 export const metadata: Metadata = {
   title: {
@@ -46,19 +47,19 @@ export default async function AdminLayout({
   }
 
   return (
-    <div className="min-h-[70vh] bg-[#F5F6EF]">
+    <div className="min-h-[70vh] bg-background">
       <div className="mx-auto max-w-7xl px-4 py-5 sm:px-5 sm:py-8">
-        <div className="mb-6 flex flex-col gap-4 rounded-2xl border border-[#DCE4C8] bg-gradient-to-r from-[#F4F7EB] to-white p-5 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">
+        <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-[#DCE4C8] bg-gradient-to-r from-[#F4F7EB] to-white px-4 py-3 sm:mb-8 sm:p-5 ">
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-2xl font-bold text-slate-900">
               Khu vực quản trị
             </h1>
 
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 hidden text-sm text-slate-500 sm:block">
               Quản lý ý kiến đóng góp và hòm thư QR.
             </p>
 
-            <p className="mt-2 text-sm text-slate-600">
+            <p className="text-sm text-slate-600 sm:mt-2">
               Xin chào,{" "}
               <span className="font-semibold">
                 {user.fullName || user.username}
@@ -73,7 +74,9 @@ export default async function AdminLayout({
           <LogoutButton />
         </div>
 
-        <div className="grid items-start gap-6 md:grid-cols-[240px_minmax(0,1fr)] md:gap-8">
+        <PendingFeedbackNotice />
+
+        <div className="grid items-start gap-4 md:grid-cols-[240px_minmax(0,1fr)] md:gap-8">
           <AdminNavigation isAdmin={user.role === "ADMIN"} />
 
           <section className="min-w-0">

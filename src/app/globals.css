@@ -2,7 +2,7 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f4f6ee;
+  --background: #dae1c5;
   --foreground: #1f2a17;
   --primary: #4b5320;
   --primary-dark: #2f3a14;
@@ -23,6 +23,7 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family:
+    "Be Vietnam Pro",
     "Segoe UI",
     system-ui,
     -apple-system,
@@ -34,15 +35,23 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-button,
-input,
-textarea {
-  font: inherit;
+button:not(:disabled),
+select {
+  cursor: pointer;
 }
 
-/* Chỉ bỏ gạch chân, không ghi đè màu chữ của Link */
-a {
-  text-decoration: none;
+/* Viền rõ khi điều hướng bằng bàn phím */
+a:focus-visible,
+button:focus-visible,
+select:focus-visible {
+  outline: 2px solid #82964b;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 ::selection {
@@ -51,6 +60,7 @@ a {
 }
 
 @theme inline {
+  --color-background: var(--background);
   --color-primary: var(--primary);
   --color-primary-dark: var(--primary-dark);
   --color-primary-light: var(--primary-light);
@@ -99,7 +109,7 @@ a {
   }
 
   .admin-btn-info {
-    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-semibold text-blue-700 transition hover:bg-blue-100;
+    @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#C5D3A0] bg-primary-light px-4 py-2.5 text-sm font-semibold text-primary-dark transition hover:bg-[#D5DEB6];
   }
 
   .admin-btn-warning {
@@ -151,11 +161,20 @@ a {
   }
 }
 
+/* Chữ phụ đậm hơn để dễ đọc trên nền mới */
+.admin-page .text-slate-500 {
+  color: #45556c;
+}
+
 /* Responsive safeguards */
 @layer components {
+  /* Không đặt max-width cho .public-page: sẽ ghi đè max-w-4xl ở trên */
+  .public-page {
+    min-width: 0;
+  }
+
   .admin-page,
   .admin-panel,
-  .public-page,
   .public-panel {
     min-width: 0;
     max-width: 100%;

@@ -1,7 +1,9 @@
 
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useState, useSyncExternalStore } from "react";
+import ExpandableText from "@/components/expandable-text";
+import { formatMailboxName } from "@/lib/mailbox-name";
 
 type Mailbox = {
   mailboxId: string;
@@ -46,7 +48,12 @@ type PublicFeedbackApiResponse = {
 
 type Props = {
   mailboxes: Mailbox[];
+  mailboxesLoading: boolean;
 };
+
+// Số góp ý mới nhất hiển thị trong mỗi cột.
+const COLUMN_SIZE = 5;
+const DETAIL_SIZE = 10;
 
 function formatDateTime(value: string | null) {
   if (!value) return "Chưa có thông tin";
@@ -118,163 +125,369 @@ function getPageNumbers(currentPage: number, totalPages: number) {
   ];
 }
 
-export default function PublicFeedbackSection({ mailboxes }: Props) {
-  const [items, setItems] = useState<PublicFeedback[]>([]);
-  const [resolvedPublicCount, setResolvedPublicCount] = useState(0);
-  const [mailboxCount, setMailboxCount] = useState(0);
+// Số cột theo bề rộng màn hình: điện thoại 1, máy tính bảng 2, máy tính 3.
+function subscribeWidth(onChange: () => void) {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+}
 
-  const [keywordInput, setKeywordInput] = useState("");
-  const [keyword, setKeyword] = useState("");
-  const [mailboxId, setMailboxId] = useState("");
+function useColumnCount() {
+  return useSyncExternalStore(
+    subscribeWidth,
+    () => (window.innerWidth >= 1024 ? 3 : window.innerWidth >= 640 ? 2 : 1),
+    () => 3
+  );
+}
 
-  const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
+function usePublicFeedback(
+  mailboxId: string,
+  keyword: string,
+  page: number,
+  pageSize: number
+) {
+  const params = new URLSearchParams({
+    page: String(page),
+    pageSize: String(pageSize),
+  });
 
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  if (mailboxId) params.set("mailboxId", mailboxId);
+  if (keyword) params.set("keyword", keyword);
+
+  const query = params.toString();
+
+  const [state, setState] = useState<{
+    query: string;
+    data: PublicFeedbackApiResponse | null;
+    error: string;
+  }>({ query: "", data: null, error: "" });
 
   useEffect(() => {
     const controller = new AbortController();
 
-    async function loadPublicFeedback() {
-      setLoading(true);
-      setError("");
-
+    async function load() {
       try {
-        const params = new URLSearchParams({
-          page: String(page),
-          pageSize: "9",
+        const response = await fetch(`/api/public-feedback?${query}`, {
+          cache: "no-store",
+          signal: controller.signal,
         });
 
-        if (mailboxId) {
-          params.set("mailboxId", mailboxId);
-        }
+        const data = (await response.json()) as PublicFeedbackApiResponse;
 
-        if (keyword) {
-          params.set("keyword", keyword);
-        }
-
-        const response = await fetch(
-          `/api/public-feedback?${params.toString()}`,
-          {
-            method: "GET",
-            cache: "no-store",
-            signal: controller.signal,
-          }
-        );
-
-        if (!response.ok) {
+        if (!response.ok || !data.success) {
           throw new Error("Không thể tải danh sách góp ý.");
         }
 
-        const result =
-          (await response.json()) as PublicFeedbackApiResponse;
+        setState({ query, data, error: "" });
+      } catch {
+        if (controller.signal.aborted) return;
 
-        if (!result.success) {
-          throw new Error(
-            result.message || "Không thể tải danh sách góp ý."
-          );
-        }
-
-        setItems(result.items || []);
-        setResolvedPublicCount(
-          result.stats?.resolvedPublicCount || 0
-        );
-        setMailboxCount(result.stats?.mailboxCount || 0);
-        setTotal(result.pagination?.total || 0);
-        setTotalPages(result.pagination?.totalPages || 0);
-      } catch (err) {
-        if (err instanceof Error && err.name === "AbortError") {
-          return;
-        }
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Đã xảy ra lỗi khi tải dữ liệu."
-        );
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
+        setState({
+          query,
+          data: null,
+          error: "Không thể tải danh sách góp ý.",
+        });
       }
     }
 
-    loadPublicFeedback();
+    load();
 
     return () => controller.abort();
-  }, [page, keyword, mailboxId]);
+  }, [query]);
+
+  // Kết quả của truy vấn cũ được coi là đang tải.
+  const loading = state.query !== query;
+
+  return {
+    loading,
+    data: loading ? null : state.data,
+    error: loading ? "" : state.error,
+  };
+}
+
+function FeedbackCard({
+  item,
+  showLocation,
+}: {
+  item: PublicFeedback;
+  showLocation?: boolean;
+}) {
+  const [showAll, setShowAll] = useState(false);
+
+  const responses = item.responses?.length
+    ? item.responses
+    : item.responseContent
+      ? [{ responseId: "legacy", content: item.responseContent, createdAt: null }]
+      : [];
+
+  const visible = showAll ? responses : responses.slice(-1);
+
+  return (
+    <article className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+      {showLocation && item.location && (
+        <p className="mb-2 break-words text-xs text-slate-600">{item.location}</p>
+      )}
+
+      <div className="border-l-4 border-blue-500 pl-3">
+        <ExpandableText text={item.content} lines={3} />
+      </div>
+
+      <div className="mt-2 space-y-2">
+        {visible.map((response) => (
+          <div
+            key={response.responseId}
+            className="rounded-lg border-l-4 border-emerald-500 bg-emerald-50 px-3 py-2"
+          >
+            <ExpandableText text={response.content} lines={2} />
+          </div>
+        ))}
+
+        {responses.length === 0 && (
+          <p className="text-xs font-medium text-amber-800">
+            Chưa có phản hồi công khai.
+          </p>
+        )}
+
+        {responses.length > 1 && (
+          <button
+            type="button"
+            aria-expanded={showAll}
+            onClick={() => setShowAll((value) => !value)}
+            className="min-h-9 text-sm font-semibold text-primary underline"
+          >
+            {showAll ? "Chỉ xem phản hồi mới nhất" : `Xem cả ${responses.length} phản hồi`}
+          </button>
+        )}
+      </div>
+
+      <p className="mt-2 text-xs leading-5 text-slate-600">
+        Gửi {formatDateTime(item.createdAt)}
+        <br />
+        Giải quyết {formatDate(item.resolvedAt)}
+      </p>
+    </article>
+  );
+}
+
+function StatusBox({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="rounded-xl border border-slate-200 bg-white px-3 py-6 text-center text-sm text-slate-600">
+      {children}
+    </p>
+  );
+}
+
+function MailboxColumn({
+  mailbox,
+  keyword,
+  onViewAll,
+}: {
+  mailbox: Mailbox;
+  keyword: string;
+  onViewAll: () => void;
+}) {
+  const { data, loading, error } = usePublicFeedback(
+    mailbox.mailboxId,
+    keyword,
+    1,
+    COLUMN_SIZE
+  );
+
+  const total = data?.pagination?.total ?? 0;
+  const items = data?.items ?? [];
+
+  return (
+    <div className="min-w-0 space-y-3">
+      <div className="border-b-4 border-primary pb-2">
+        <div className="flex items-start justify-between gap-2">
+          <h3 className="min-w-0 break-words text-base font-bold text-slate-900">
+            {formatMailboxName(mailbox.name)}
+          </h3>
+
+          {!loading && !error && (
+            <span className="shrink-0 rounded-full bg-white px-2.5 py-0.5 text-xs font-bold text-primary">
+              {total} góp ý
+            </span>
+          )}
+        </div>
+
+        {mailbox.location && (
+          <p className="break-words text-xs text-slate-600">{mailbox.location}</p>
+        )}
+      </div>
+
+      {loading && <StatusBox>Đang tải...</StatusBox>}
+      {error && <StatusBox>{error}</StatusBox>}
+
+      {!loading && !error && items.length === 0 && (
+        <StatusBox>
+          {keyword ? "Không có góp ý phù hợp." : "Chưa có góp ý công khai."}
+        </StatusBox>
+      )}
+
+      {items.map((item, index) => (
+        <FeedbackCard key={`${item.createdAt}-${index}`} item={item} />
+      ))}
+
+      {total > COLUMN_SIZE && (
+        <button
+          type="button"
+          onClick={onViewAll}
+          className="min-h-11 w-full rounded-xl border border-primary bg-white px-3 text-sm font-semibold text-primary hover:bg-primary-light"
+        >
+          Xem tất cả {total} góp ý
+        </button>
+      )}
+    </div>
+  );
+}
+
+function MailboxDetail({
+  mailbox,
+  keyword,
+  onBack,
+}: {
+  mailbox: Mailbox;
+  keyword: string;
+  onBack: () => void;
+}) {
+  const [page, setPage] = useState(1);
+  const { data, loading, error } = usePublicFeedback(
+    mailbox.mailboxId,
+    keyword,
+    page,
+    DETAIL_SIZE
+  );
+
+  const items = data?.items ?? [];
+  // Giữ số trang đã biết để thanh phân trang không biến mất khi đang tải.
+  const [knownPages, setKnownPages] = useState(0);
+  const totalPages = data?.pagination?.totalPages ?? knownPages;
+
+  if (data && totalPages !== knownPages) setKnownPages(totalPages);
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h3 className="min-w-0 break-words text-lg font-bold text-slate-900">
+          {formatMailboxName(mailbox.name)}
+        </h3>
+
+        <button
+          type="button"
+          onClick={onBack}
+          className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700"
+        >
+          ← Xem theo cột
+        </button>
+      </div>
+
+      {loading && <StatusBox>Đang tải...</StatusBox>}
+      {error && <StatusBox>{error}</StatusBox>}
+      {!loading && !error && items.length === 0 && (
+        <StatusBox>Không có góp ý phù hợp.</StatusBox>
+      )}
+
+      <div className="grid items-start gap-3 md:grid-cols-2">
+        {items.map((item, index) => (
+          <FeedbackCard key={`${page}-${item.createdAt}-${index}`} item={item} showLocation />
+        ))}
+      </div>
+
+      {totalPages > 1 && (
+        <nav aria-label="Phân trang góp ý" className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          {getPageNumbers(page, totalPages).map((value, index) =>
+            typeof value === "number" ? (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setPage(value)}
+                aria-current={page === value ? "page" : undefined}
+                aria-label={`Trang ${value}`}
+                className={`h-10 min-w-10 rounded-xl border px-3 text-sm font-semibold ${
+                  page === value
+                    ? "border-primary bg-primary text-white"
+                    : "border-slate-300 bg-white text-slate-700"
+                }`}
+              >
+                {value}
+              </button>
+            ) : (
+              <span key={`gap-${index}`} aria-hidden="true">...</span>
+            )
+          )}
+        </nav>
+      )}
+    </div>
+  );
+}
+
+export default function PublicFeedbackSection({
+  mailboxes,
+  mailboxesLoading,
+}: Props) {
+  const [keywordInput, setKeywordInput] = useState("");
+  const [keyword, setKeyword] = useState("");
+  const [selectedId, setSelectedId] = useState("");
+  const [start, setStart] = useState(0);
+
+  const columns = useColumnCount();
+  const stats = usePublicFeedback("", "", 1, 1).data?.stats;
+
+  const selected = mailboxes.find((item) => item.mailboxId === selectedId);
+  const first =
+    start < mailboxes.length ? Math.floor(start / columns) * columns : 0;
+  const visible = mailboxes.slice(first, first + columns);
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setPage(1);
     setKeyword(keywordInput.trim());
   }
 
-  function handleMailboxChange(value: string) {
-    setMailboxId(value);
-    setPage(1);
-  }
+  const arrowClass =
+    "h-11 w-11 rounded-xl border border-slate-300 bg-white text-lg font-bold text-primary disabled:opacity-40";
 
   return (
-    <section className="bg-slate-50 py-16 sm:py-20 lg:py-24">
+    <section className="bg-background py-6 sm:py-14">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="mx-auto mb-12 max-w-3xl text-center">
-          <p className="text-sm font-semibold uppercase tracking-wider text-primary">
-            Công khai và minh bạch
-          </p>
-
-          <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-            Góp ý đã được giải quyết
-          </h2>
-
-          <p className="mt-3 text-base leading-7 text-slate-600">
-            Theo dõi những ý kiến đã được tiếp nhận, xử lý và công khai
-            phản hồi.
-          </p>
-        </div>
-
-        {/* Thống kê */}
-        <div className="mx-auto mb-8 grid max-w-3xl grid-cols-2 gap-3 sm:gap-5">
-          <div className="rounded-2xl border border-primary-light bg-white p-5 text-center shadow-sm">
-            <p className="text-sm text-slate-600">
-              Góp ý đã giải quyết
+        <div className="mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-6">
+          <div>
+            <p className="hidden text-sm font-semibold uppercase tracking-wider text-primary sm:block">
+              Công khai và minh bạch
             </p>
-            <p className="mt-2 text-3xl font-bold tabular-nums text-primary">
-              {resolvedPublicCount}
-            </p>
+            <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:mt-1 sm:text-3xl">
+              Góp ý đã được giải quyết
+            </h2>
           </div>
 
-          <div className="rounded-2xl border border-primary-light bg-white p-5 text-center shadow-sm">
-            <p className="text-sm text-slate-600">
-              Hộp thư có góp ý
+          {stats && (
+            <p className="text-sm text-slate-700">
+              <strong className="text-lg text-primary">{stats.resolvedPublicCount}</strong> góp ý
+              {" · "}
+              <strong className="text-lg text-primary">{stats.mailboxCount}</strong> hòm thư
             </p>
-            <p className="mt-2 text-3xl font-bold tabular-nums text-primary">
-              {mailboxCount}
-            </p>
-          </div>
+          )}
         </div>
 
-        {/* Tìm kiếm và bộ lọc */}
         <form
           onSubmit={handleSearch}
-          className="mb-8 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[1fr_240px_auto]"
+          className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:grid-cols-[1fr_260px_auto]"
         >
           <input
             type="search"
+            aria-label="Tìm theo nội dung góp ý"
             value={keywordInput}
             onChange={(event) => setKeywordInput(event.target.value)}
             placeholder="Tìm theo nội dung góp ý..."
-            className="h-12 min-w-0 rounded-xl border border-slate-300 px-4 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary-light"
+            className="col-span-2 h-11 min-w-0 rounded-xl border border-slate-300 px-4 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary-light sm:col-span-1"
           />
 
           <select
-            value={mailboxId}
-            onChange={(event) => handleMailboxChange(event.target.value)}
-            className="h-12 min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-base text-slate-800 outline-none focus:border-primary focus:ring-2 focus:ring-primary-light"
+            aria-label="Chọn hòm thư"
+            value={selectedId}
+            onChange={(event) => setSelectedId(event.target.value)}
+            className="h-11 min-w-0 rounded-xl border border-slate-300 bg-white px-3 text-base"
           >
-            <option value="">Tất cả hộp thư</option>
+            <option value="">Tất cả hòm thư</option>
             {mailboxes.map((mailbox) => (
               <option key={mailbox.mailboxId} value={mailbox.mailboxId}>
                 {mailbox.name}
@@ -284,239 +497,83 @@ export default function PublicFeedbackSection({ mailboxes }: Props) {
 
           <button
             type="submit"
-            className="h-12 rounded-xl bg-primary px-6 text-base font-semibold text-white transition hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2"
+            className="h-11 rounded-xl bg-primary px-5 text-base font-semibold text-white hover:bg-primary-dark"
           >
             Tìm kiếm
           </button>
         </form>
 
-        {/* Số lượng kết quả */}
-        {/* Tiêu đề danh sách và chú giải */}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 sm:px-5">
-          {/* Tiêu đề và số lượng */}
-          <div className="flex min-w-0 items-center gap-3">
-            <h3 className="text-sm font-bold text-slate-800 sm:text-base">
-              Danh sách góp ý công khai
-            </h3>
-
-            <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-              {total} kết quả
-            </span>
-          </div>
-
-          {/* Chú giải màu sắc */}
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-            <div className="flex items-center gap-2">
-              <span className="h-3 w-3 shrink-0 rounded-sm bg-blue-500" />
-              <span className="text-xs font-medium text-slate-600 sm:text-sm">
-                Nội dung góp ý
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="h-3 w-3 shrink-0 rounded-sm bg-emerald-500" />
-              <span className="text-xs font-medium text-slate-600 sm:text-sm">
-                Phản hồi từ đơn vị
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Trạng thái tải dữ liệu */}
-        {loading && (
-          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-12 text-center text-slate-600">
-            Đang tải danh sách góp ý...
-          </div>
-        )}
-
-        {!loading && error && (
-          <div
-            role="alert"
-            className="rounded-2xl border border-red-200 bg-red-50 px-4 py-6 text-center text-red-700"
-          >
-            {error}
-          </div>
-        )}
-
-        {!loading && !error && items.length === 0 && (
-          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-12 text-center">
-            <p className="font-semibold text-slate-800">
-              Chưa có góp ý phù hợp
-            </p>
-            <p className="mt-2 text-sm text-slate-500">
-              Vui lòng thử từ khóa hoặc hộp thư khác.
-            </p>
-          </div>
-        )}
-
-        {/* Danh sách thẻ */}      
-        {/* Chú giải màu sắc */}
-        {!loading && !error && items.length > 0 && (
+        {selected ? (
+          <MailboxDetail
+            key={`${selected.mailboxId}-${keyword}`}
+            mailbox={selected}
+            keyword={keyword}
+            onBack={() => setSelectedId("")}
+          />
+        ) : mailboxesLoading ? (
+          <StatusBox>Đang tải danh sách hòm thư...</StatusBox>
+        ) : mailboxes.length === 0 ? (
+          <StatusBox>Chưa có hòm thư để hiển thị.</StatusBox>
+        ) : (
           <>
-            {/* Danh sách góp ý */}
-            <div className="space-y-5">
-              {items.map((item, index) => (
-                <article
-                  key={`${item.resolvedAt || "feedback"}-${index}`}
-                  className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+            {/* Điện thoại: chọn hòm thư bằng nút */}
+            {columns === 1 && mailboxes.length > 1 && (
+              <div className="mb-3 flex gap-2 overflow-x-auto pb-1">
+                {mailboxes.map((mailbox, index) => (
+                  <button
+                    key={mailbox.mailboxId}
+                    type="button"
+                    aria-pressed={index === first}
+                    onClick={() => setStart(index)}
+                    className={`min-h-10 shrink-0 rounded-full border px-4 text-sm font-semibold ${
+                      index === first
+                        ? "border-primary bg-primary text-white"
+                        : "border-slate-300 bg-white text-slate-700"
+                    }`}
+                  >
+                    {mailbox.name}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {columns > 1 && mailboxes.length > columns && (
+              <div className="mb-3 flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  aria-label="Các hòm thư trước"
+                  disabled={first === 0}
+                  onClick={() => setStart(first - columns)}
+                  className={arrowClass}
                 >
-                  {/* Thông tin hòm thư */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
-                    <div className="min-w-0">
-                      <h4 className="break-words text-base font-bold text-slate-900 sm:text-lg">
-                        Hòm thư {item.mailboxName}
-                      </h4>
+                  ←
+                </button>
+                <span aria-live="polite" className="text-sm text-slate-700">
+                  {first + 1}–{first + visible.length} / {mailboxes.length} hòm thư
+                </span>
+                <button
+                  type="button"
+                  aria-label="Các hòm thư tiếp theo"
+                  disabled={first + columns >= mailboxes.length}
+                  onClick={() => setStart(first + columns)}
+                  className={arrowClass}
+                >
+                  →
+                </button>
+              </div>
+            )}
 
-                      {item.location && (
-                        <p className="mt-1 break-words text-sm font-medium text-slate-600">
-                          Địa điểm: {item.location}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
-                        Đã giải quyết
-                      </span>
-
-                      <time className="text-xs text-slate-500">
-                        {formatDate(item.resolvedAt)}
-                      </time>
-                    </div>
-                  </div>
-
-                  {/* Nội dung góp ý */}
-                  <div className="px-4 pb-4 pt-3 sm:px-5 sm:pb-5">
-                    <div className="rounded-xl border border-blue-200 border-l-4 border-l-blue-500 bg-blue-50/80 p-4 sm:p-5">
-                      <p className="whitespace-pre-wrap break-words text-base font-semibold leading-7 text-slate-900 sm:text-lg">
-                        {item.content}
-                      </p>
-
-                      <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t border-blue-200/70 pt-3">
-                        <span className="text-xs font-medium text-blue-700">
-                          Gửi lúc:
-                        </span>
-                        <time className="text-xs font-semibold text-blue-900">
-                          {formatDateTime(item.createdAt)}
-                        </time>
-                      </div>
-                    </div>
-
-                    {/* Phản hồi từ đơn vị */}
-                    {item.responses && item.responses.length > 0 ? (
-                      <div className="mt-3 space-y-3">
-                        {item.responses.map((response) => (
-                          <div
-                            key={response.responseId}
-                            className="rounded-xl border border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50/80 p-4 sm:p-5"
-                          >
-                            <p className="whitespace-pre-wrap break-words text-base font-semibold leading-7 text-slate-900 sm:text-lg">
-                              {response.content}
-                            </p>
-
-                            <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t border-emerald-200/70 pt-3">
-                              <span className="text-xs font-medium text-emerald-700">
-                                Phản hồi lúc:
-                              </span>
-                              <time className="text-xs font-semibold text-emerald-900">
-                                {formatDateTime(response.createdAt)}
-                              </time>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : item.responseContent ? (
-                      <div className="mt-3 rounded-xl border border-emerald-200 border-l-4 border-l-emerald-500 bg-emerald-50/80 p-4 sm:p-5">
-                        <p className="whitespace-pre-wrap break-words text-base font-semibold leading-7 text-slate-900 sm:text-lg">
-                          {item.responseContent}
-                        </p>
-                      </div>
-                    ) : (
-                      <div className="mt-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-sm font-bold text-amber-700">
-                          i
-                        </span>
-                        <p className="text-xs font-medium leading-5 text-amber-800 sm:text-sm">
-                          Chưa có phản hồi được công khai cho ý kiến này.
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </article>
+            <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {visible.map((mailbox) => (
+                <MailboxColumn
+                  key={mailbox.mailboxId}
+                  mailbox={mailbox}
+                  keyword={keyword}
+                  onViewAll={() => setSelectedId(mailbox.mailboxId)}
+                />
               ))}
             </div>
           </>
-        )}
-
-        {/* Phân trang */}
-        {!loading && !error && totalPages > 1 && (
-        <nav
-            aria-label="Phân trang góp ý"
-            className="mt-8 flex flex-col items-center gap-4"
-        >
-            <div className="flex flex-wrap items-center justify-center gap-2">
-            {/* Trang trước */}
-            <button
-                type="button"
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
-                disabled={page <= 1}
-                className="h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-                Trang trước
-            </button>
-
-            {/* Các số trang */}
-            {getPageNumbers(page, totalPages).map((pageNumber, index) => {
-                if (pageNumber === "...") {
-                return (
-                    <span
-                    key={`ellipsis-${index}`}
-                    aria-hidden="true"
-                    className="px-1 text-slate-400"
-                    >
-                    ...
-                    </span>
-                );
-                }
-
-                const pageNumberValue = pageNumber as number;
-                const isCurrentPage = page === pageNumberValue;
-
-                return (
-                <button
-                    key={pageNumberValue}
-                    type="button"
-                    onClick={() => setPage(pageNumberValue)}
-                    aria-current={isCurrentPage ? "page" : undefined}
-                    aria-label={`Trang ${pageNumberValue}`}
-                    className={`h-10 min-w-10 rounded-xl border px-3 text-sm font-semibold transition ${
-                    isCurrentPage
-                        ? "border-teal-700 bg-teal-700 text-white"
-                        : "border-slate-300 bg-white text-slate-700 hover:bg-teal-50"
-                    }`}
-                >
-                    {pageNumberValue}
-                </button>
-                );
-            })}
-
-            {/* Trang sau */}
-            <button
-                type="button"
-                onClick={() =>
-                setPage((current) => Math.min(totalPages, current + 1))
-                }
-                disabled={page >= totalPages}
-                className="h-10 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-                Trang sau
-            </button>
-            </div>
-
-            <p className="text-sm text-slate-500">
-            Trang {page} / {totalPages} · Tổng cộng {total} góp ý
-            </p>
-        </nav>
         )}
       </div>
     </section>

@@ -2,6 +2,7 @@
 import { connection } from "next/server";
 import { callAppsScript } from "@/lib/app-script";
 import FeedbackForm from "./feedback-form";
+import { formatMailboxName } from "@/lib/mailbox-name";
 
 type FeedbackPageProps = {
   params: Promise<{
@@ -61,80 +62,75 @@ export default async function FeedbackPage({
   }
 
   return (
-    <div className="public-page">
-      <div className="public-panel p-4 sm:p-8">
-        <p className="text-sm font-semibold uppercase tracking-wider text-primary">
-          Gửi ý kiến đóng góp
-        </p>
+    <div className="mx-auto w-full max-w-6xl px-3 py-5 sm:px-5 sm:py-10">
+      <div className="grid items-start gap-3 sm:gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        {/* Giới thiệu và thông tin hòm thư: cột trái trên máy tính */}
+        <div className="rounded-2xl border border-[#DCE4C8] bg-white p-4 shadow-sm sm:p-6 lg:sticky lg:top-24 lg:border-transparent lg:bg-[#2F3A14] lg:p-8">
+          <p className="hidden text-sm font-semibold uppercase tracking-wider text-primary sm:block lg:text-lime-200">
+            Gửi ý kiến đóng góp
+          </p>
 
-        <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-[#35451A] sm:text-3xl">
-          Chúng tôi muốn lắng nghe bạn
-        </h1>
+          <h1 className="text-xl font-extrabold tracking-tight text-[#35451A] sm:mt-3 sm:text-3xl lg:text-white">
+            Chúng tôi muốn lắng nghe bạn
+          </h1>
 
-        <p className="mt-3 text-slate-600">
-          Ý kiến của bạn sẽ giúp chúng tôi cải thiện
-          chất lượng phục vụ.
-        </p>
+          <p className="mt-3 hidden text-slate-600 sm:block lg:text-white/80">
+            Ý kiến của bạn sẽ giúp chúng tôi cải thiện chất lượng phục vụ.
+          </p>
 
-        {!mailbox ? (
-          <div className="mt-8 space-y-4 rounded-2xl border border-[#DCE4C8] bg-[#F5F7EF] p-5">
-            <h2 className="font-semibold text-red-700">
-              {errorTitle}
-            </h2>
+          {mailbox && (
+            <div className="mt-3 min-w-0 rounded-xl bg-slate-50 px-3 py-2 sm:mt-6 sm:px-4 sm:py-3">
+              <p className="break-words text-base font-bold text-[#35451A]">
+                {formatMailboxName(mailbox.name)}
+              </p>
 
-            <p className="mt-2 text-sm text-red-600">
-              {errorMessage}
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className="mt-8 min-w-0 space-y-4 rounded-xl bg-slate-50 p-4 sm:p-5">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Tên hòm thư
-                </p>
-
-                <p className="mt-1 break-words text-lg font-bold text-[#35451A]">
-                  {mailbox.name}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Địa điểm
-                </p>
-
-                <p className="mt-1 break-words font-semibold text-[#64752F]">
+              {mailbox.location && (
+                <p className="break-words text-sm text-[#64752F]">
                   {mailbox.location}
                 </p>
-              </div>
-
-              {mailbox.description && (
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    Mô tả
-                  </p>
-
-                  <p className="mt-1 break-words text-sm leading-6 text-slate-700">
-                    {mailbox.description}
-                  </p>
-                </div>
               )}
 
-              <div className="border-t border-slate-200 pt-3">
-                <p className="text-xs text-slate-500">
-                  Mã hòm thư
+              {mailbox.description && (
+                <p className="mt-1 break-words text-sm text-slate-600">
+                  {mailbox.description}
                 </p>
-
-                <p className="mt-1 break-all font-mono font-bold text-primary-dark">
-                  {mailbox.mailboxId}
-                </p>
-              </div>
+              )}
             </div>
+          )}
 
+          <ol className="mt-8 hidden space-y-3 text-sm text-white/85 lg:block">
+            {[
+              "Nhập nội dung góp ý",
+              "Lưu lại mã tra cứu sau khi gửi",
+              "Dùng mã để xem phản hồi tại trang Tra cứu",
+            ].map((step, index) => (
+              <li key={step} className="flex items-center gap-3">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15 font-bold text-lime-200">
+                  {index + 1}
+                </span>
+                {step}
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        {/* Biểu mẫu */}
+        <div className="public-panel p-4 sm:p-6 lg:p-8">
+          {!mailbox ? (
+            <div className="space-y-2 rounded-2xl border border-red-200 bg-red-50 p-5">
+              <h2 className="font-semibold text-red-700">
+                Hòm thư không khả dụng
+              </h2>
+
+              <p className="text-sm text-red-700">
+                Hòm thư không tồn tại, đã ngừng hoạt động
+                hoặc hệ thống chưa thể tải thông tin.
+              </p>
+            </div>
+          ) : (
             <FeedbackForm mailboxId={mailbox.mailboxId} />
-          </>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

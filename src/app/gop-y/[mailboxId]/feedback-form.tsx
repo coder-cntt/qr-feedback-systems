@@ -3,6 +3,20 @@
 
 import { useState } from "react";
 
+const SENDER_FIELDS = [
+  { key: "senderName", label: "Họ và tên", type: "text", maxLength: 100, autoComplete: "name" },
+  { key: "senderPhone", label: "Số điện thoại", type: "tel", maxLength: 20, autoComplete: "tel" },
+  { key: "senderRank", label: "Cấp bậc", type: "text", maxLength: 50, autoComplete: "off" },
+  { key: "senderUnit", label: "Đơn vị", type: "text", maxLength: 100, autoComplete: "off" },
+] as const;
+
+const EMPTY_SENDER = {
+  senderName: "",
+  senderPhone: "",
+  senderRank: "",
+  senderUnit: "",
+};
+
 type FeedbackFormProps = {
   mailboxId: string;
 };
@@ -17,6 +31,8 @@ export default function FeedbackForm({
   mailboxId,
 }: FeedbackFormProps) {
   const [content, setContent] = useState("");
+  const [sender, setSender] = useState(EMPTY_SENDER);
+  const [copyMessage, setCopyMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<SubmitResult | null>(null);
@@ -50,6 +66,7 @@ export default function FeedbackForm({
         body: JSON.stringify({
           mailboxId,
           content: trimmedContent,
+          ...sender,
         }),
       });
 
@@ -61,6 +78,7 @@ export default function FeedbackForm({
 
       setResult(data);
       setContent("");
+      setSender(EMPTY_SENDER);
     } catch (err) {
       setError(
         err instanceof Error
@@ -77,15 +95,15 @@ export default function FeedbackForm({
 
     try {
       await navigator.clipboard.writeText(result.feedbackId);
-      alert("Đã sao chép FeedbackID.");
+      setCopyMessage("Đã sao chép mã tra cứu.");
     } catch {
-      alert("Không thể sao chép. Vui lòng chọn và sao chép mã thủ công.");
+      setCopyMessage("Không thể sao chép. Vui lòng chọn mã và sao chép thủ công.");
     }
   }
 
   if (result?.success && result.feedbackId) {
     return (
-      <div className="mt-8 min-w-0 overflow-hidden rounded-2xl border border-emerald-200 bg-white p-3 shadow-sm sm:p-4">
+      <div className="min-w-0 overflow-hidden rounded-2xl border border-emerald-200 bg-white p-3 shadow-sm sm:p-4">
         <div className="border-b border-emerald-100 bg-emerald-50 p-4 sm:p-5">
           <h2 className="text-xl font-extrabold text-emerald-900">
             Gửi góp ý thành công!
@@ -115,6 +133,10 @@ export default function FeedbackForm({
           >
             Sao chép mã
           </button>
+
+          <p role="status" className="mt-2 text-sm text-primary">
+            {copyMessage}
+          </p>
         </div>
 
         <p className="mt-4 text-sm font-medium text-red-700">
@@ -125,7 +147,14 @@ export default function FeedbackForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <p
+        id="anonymity-note"
+        className="rounded-lg border border-primary-light bg-[#F5F7EF] px-3 py-2 text-sm text-primary-dark"
+      >
+        Bạn có thể gửi ý kiến ẩn danh: chỉ cần nhập nội dung góp ý.
+      </p>
+
       <div>
         <label
           htmlFor="content"
@@ -136,6 +165,7 @@ export default function FeedbackForm({
 
         <textarea
           id="content"
+          aria-describedby="anonymity-note"
           rows={7}
           maxLength={5000}
           required
@@ -150,13 +180,41 @@ export default function FeedbackForm({
         </p>
       </div>
 
-      <p className="text-sm text-slate-500">
-        Bạn có thể gửi ý kiến ẩn danh. Không cần cung cấp
-        họ tên, email hoặc số điện thoại.
-      </p>
+      <fieldset aria-describedby="sender-note">
+        <legend className="text-sm font-semibold text-slate-800">
+          Thông tin người gửi
+        </legend>
+
+        <p id="sender-note" className="mt-1 text-sm leading-6 text-slate-600">
+          Họ tên, số điện thoại, cấp bậc, đơn vị <strong>không bắt buộc</strong> điền.
+          Nếu điền, chỉ quản trị viên xem được, không công khai.
+        </p>
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {SENDER_FIELDS.map((field) => (
+            <label key={field.key} className="block text-sm font-medium text-slate-700">
+              {field.label}
+              <input
+                type={field.type}
+                name={field.key}
+                autoComplete={field.autoComplete}
+                maxLength={field.maxLength}
+                value={sender[field.key]}
+                onChange={(event) =>
+                  setSender((current) => ({
+                    ...current,
+                    [field.key]: event.target.value,
+                  }))
+                }
+                className="public-input mt-1"
+              />
+            </label>
+          ))}
+        </div>
+      </fieldset>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
         </div>
       )}

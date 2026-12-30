@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { useSnackbar } from "@/components/snackbar";
 
 import { useUnits } from "@/lib/admin-client";
 
@@ -40,7 +41,9 @@ export default function AdminUsersManager() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
+  const [createError, setCreateError] = useState("");
+  const [resetError, setResetError] = useState("");
+  const { snackbar, showSnackbar } = useSnackbar();
 
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
@@ -80,11 +83,10 @@ export default function AdminUsersManager() {
 
   async function handleCreateUser(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError("");
-    setMessage("");
+    setCreateError("");
 
     if (password.length < 12) {
-      setError("Mật khẩu phải có ít nhất 12 ký tự.");
+      setCreateError("Mật khẩu phải có ít nhất 12 ký tự.");
       return;
     }
 
@@ -104,13 +106,13 @@ export default function AdminUsersManager() {
       setUsername("");
       setFullName("");
       setPassword("");
-      setUnitId("");
-      setMessage("Đã tạo tài khoản STAFF thành công.");
+      showSnackbar(`Đã tạo tài khoản ${username.trim()}.`);
 
       await loadUsers();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Không thể tạo tài khoản."
+      showSnackbar(
+        err instanceof Error ? err.message : "Không thể tạo tài khoản.",
+        "error"
       );
     } finally {
       setSubmitting(false);
@@ -121,13 +123,12 @@ export default function AdminUsersManager() {
     if (!selectedUser) return;
 
     if (newPassword.length < 12) {
-      setError("Mật khẩu mới phải có ít nhất 12 ký tự.");
+      setResetError("Mật khẩu mới phải có ít nhất 12 ký tự.");
       return;
     }
 
     setSubmitting(true);
-    setError("");
-    setMessage("");
+    setResetError("");
 
     try {
       await requestApi(
@@ -140,12 +141,13 @@ export default function AdminUsersManager() {
 
       setSelectedUser(null);
       setNewPassword("");
-      setMessage(
+      showSnackbar(
         `Đã đặt lại mật khẩu cho tài khoản ${selectedUser.username}.`
       );
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Không thể đặt lại mật khẩu."
+      showSnackbar(
+        err instanceof Error ? err.message : "Không thể đặt lại mật khẩu.",
+        "error"
       );
     } finally {
       setSubmitting(false);
@@ -190,8 +192,6 @@ export default function AdminUsersManager() {
     if (!confirmed) return;
 
     setSubmitting(true);
-    setError("");
-    setMessage("");
 
     try {
       await requestApi(
@@ -202,16 +202,17 @@ export default function AdminUsersManager() {
         }
       );
 
-      setMessage(
+      showSnackbar(
         nextStatus === "ACTIVE"
-          ? "Đã kích hoạt tài khoản."
-          : "Đã khóa tài khoản."
+          ? `Đã mở khóa tài khoản ${user.username}.`
+          : `Đã khóa tài khoản ${user.username}.`
       );
 
       await loadUsers();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Không thể cập nhật trạng thái."
+      showSnackbar(
+        err instanceof Error ? err.message : "Không thể cập nhật trạng thái.",
+        "error"
       );
     } finally {
       setSubmitting(false);
@@ -224,7 +225,7 @@ export default function AdminUsersManager() {
         <h2 className="text-xl font-bold text-slate-900">
           Quản lý tài khoản
         </h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-600">
           Tạo và quản lý tài khoản nhân viên sử dụng hệ thống.
         </p>
       </div>
@@ -232,12 +233,6 @@ export default function AdminUsersManager() {
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
-        </div>
-      )}
-
-      {message && (
-        <div className="rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700">
-          {message}
         </div>
       )}
 
@@ -252,7 +247,7 @@ export default function AdminUsersManager() {
         >
           <div>
             <label className="mb-1 block text-sm font-medium">
-              Username
+              Tên đăng nhập
             </label>
             <input
               required
@@ -261,7 +256,7 @@ export default function AdminUsersManager() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="nguyenvana"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
             />
           </div>
 
@@ -275,7 +270,7 @@ export default function AdminUsersManager() {
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="Nguyễn Văn A"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
             />
           </div>
 
@@ -292,7 +287,7 @@ export default function AdminUsersManager() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Ít nhất 12 ký tự"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
             />
           </div>
 
@@ -339,6 +334,12 @@ export default function AdminUsersManager() {
               {submitting ? "Đang xử lý..." : "Tạo tài khoản"}
             </button>
           </div>
+
+          {createError && (
+            <p role="alert" className="col-span-full text-sm font-medium text-red-700">
+              {createError}
+            </p>
+          )}
         </form>
       </section>
 
@@ -368,8 +369,8 @@ export default function AdminUsersManager() {
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[820px] text-left text-sm">
-              <thead className="admin-tabel-head">
+            <table className="w-full text-left text-sm sm:min-w-[650px]">
+              <thead className="admin-table-head hidden sm:table-header-group">
                 <tr>
                   <th className="px-3 py-3">Tài khoản</th>
                   <th className="px-3 py-3">Họ và tên</th>
@@ -380,53 +381,23 @@ export default function AdminUsersManager() {
                 </tr>
               </thead>
 
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="block divide-y divide-slate-100 sm:table-row-group">
                 {users.map((user) => (
-                  <tr key={user.userId} className="admin-table-row">
-                    <td className="px-3 py-3 font-medium">
+                  <tr key={user.userId} className="admin-table-row block py-2 sm:table-row sm:py-0">
+                    <td className="block px-1 py-1 font-bold sm:table-cell sm:px-3 sm:py-3 sm:font-medium">
                       {user.username}
                     </td>
 
-                    <td className="px-3 py-3">
+                    <td className="block px-1 py-1 sm:table-cell sm:px-3 sm:py-3">
                       {user.fullName || "—"}
                     </td>
 
-                    <td className="px-3 py-3">
+                    <td className="block px-1 py-1 sm:table-cell sm:px-3 sm:py-3">
+                      <span className="text-slate-500 sm:hidden">Vai trò: </span>
                       {user.role}
                     </td>
 
-                    <td className="px-3 py-3">
-                      {user.role === "ADMIN" ? (
-                        "Tất cả đơn vị"
-                      ) : (
-                        <select
-                          aria-label={`Đơn vị của ${user.username}`}
-                          value={user.unitId || ""}
-                          disabled={submitting}
-                          onChange={(event) =>
-                            void handleChangeUnit(user, event.target.value)
-                          }
-                          className="min-h-11 w-full min-w-36 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm"
-                        >
-                          <option value="">Chưa gán</option>
-                          {user.unitId &&
-                            !activeUnits.some(
-                              (unit) => unit.unitId === user.unitId
-                            ) && (
-                              <option value={user.unitId}>
-                                {user.unitName || user.unitId}
-                              </option>
-                            )}
-                          {activeUnits.map((unit) => (
-                            <option key={unit.unitId} value={unit.unitId}>
-                              {unit.name}
-                            </option>
-                          ))}
-                        </select>
-                      )}
-                    </td>
-
-                    <td className="px-3 py-3">
+                    <td className="block px-1 py-1 sm:table-cell sm:px-3 sm:py-3">
                       <span
                         className={
                           user.status === "ACTIVE"
@@ -438,16 +409,16 @@ export default function AdminUsersManager() {
                       </span>
                     </td>
 
-                    <td className="px-3 py-3">
+                    <td className="block px-1 py-1 sm:table-cell sm:px-3 sm:py-3">
                       <div className="flex flex-wrap gap-3">
                         <button
                           type="button"
                           onClick={() => {
                             setSelectedUser(user);
                             setNewPassword("");
-                            setError("");
+                            setResetError("");
                           }}
-                          className="inline-flex min-h-11 items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+                          className="inline-flex min-h-11 items-center rounded-lg border border-[#C5D3A0] bg-primary-light px-3 py-2 text-xs font-semibold text-primary-dark transition hover:bg-[#D5DEB6]"
                         >
                           Đặt lại mật khẩu
                         </button>
@@ -471,7 +442,7 @@ export default function AdminUsersManager() {
       </section>
 
       {selectedUser && (
-        <section className="rounded-2xl border border-blue-200 bg-blue-50 p-5 shadow-sm">
+        <section className="rounded-2xl border border-[#C5D3A0] bg-[#F5F7EF] p-5 shadow-sm">
           <h3 className="font-semibold text-slate-900">
             Đặt lại mật khẩu: {selectedUser.username}
           </h3>
@@ -485,7 +456,7 @@ export default function AdminUsersManager() {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Nhập mật khẩu mới, tối thiểu 12 ký tự"
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
             />
 
             <button
@@ -508,8 +479,16 @@ export default function AdminUsersManager() {
               Hủy
             </button>
           </div>
+
+          {resetError && (
+            <p role="alert" className="mt-2 text-sm font-medium text-red-700">
+              {resetError}
+            </p>
+          )}
         </section>
       )}
+
+      {snackbar}
     </div>
   );
 }
