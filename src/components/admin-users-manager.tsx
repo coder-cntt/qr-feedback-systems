@@ -2,12 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { useUnits } from "@/lib/admin-client";
+
 type User = {
   userId: string;
   username: string;
   fullName: string;
   role: "ADMIN" | "STAFF";
   status: "ACTIVE" | "INACTIVE";
+  unitId?: string;
+  unitName?: string;
   createdAt?: string;
 };
 
@@ -41,6 +45,10 @@ export default function AdminUsersManager() {
   const [username, setUsername] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
+  const [unitId, setUnitId] = useState("");
+
+  const { units, loading: unitsLoading, error: unitsError } = useUnits();
+  const activeUnits = units.filter((unit) => unit.status === "ACTIVE");
 
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [newPassword, setNewPassword] = useState("");
@@ -89,12 +97,14 @@ export default function AdminUsersManager() {
           username,
           fullName,
           password,
+          unitId,
         }),
       });
 
       setUsername("");
       setFullName("");
       setPassword("");
+      setUnitId("");
       setMessage("Đã tạo tài khoản STAFF thành công.");
 
       await loadUsers();
@@ -136,6 +146,31 @@ export default function AdminUsersManager() {
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Không thể đặt lại mật khẩu."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleChangeUnit(user: User, nextUnitId: string) {
+    setSubmitting(true);
+    setError("");
+    setMessage("");
+
+    try {
+      const result = await requestApi(
+        `/api/admin/users/${encodeURIComponent(user.userId)}/unit`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ unitId: nextUnitId }),
+        }
+      );
+
+      setMessage(result.message || "Đã cập nhật đơn vị.");
+      await loadUsers();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Không thể cập nhật đơn vị."
       );
     } finally {
       setSubmitting(false);
@@ -261,6 +296,40 @@ export default function AdminUsersManager() {
             />
           </div>
 
+          <div>
+            <label
+              htmlFor="staffUnit"
+              className="mb-1 block text-sm font-medium"
+            >
+              Đơn vị
+            </label>
+            <select
+              id="staffUnit"
+              required
+              value={unitId}
+              onChange={(e) => setUnitId(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="">Chọn đơn vị</option>
+              {activeUnits.map((unit) => (
+                <option key={unit.unitId} value={unit.unitId}>
+                  {unit.name}
+                </option>
+              ))}
+            </select>
+
+            {unitsError ? (
+              <p className="mt-1 text-xs text-red-700">{unitsError}</p>
+            ) : (
+              !unitsLoading &&
+              activeUnits.length === 0 && (
+                <p className="mt-1 text-xs text-amber-700">
+                  Chưa có đơn vị. Hãy thêm tại mục Quản lý đơn vị trước.
+                </p>
+              )
+            )}
+          </div>
+
           <div className="flex items-end">
             <button
               type="submit"
@@ -299,12 +368,13 @@ export default function AdminUsersManager() {
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[650px] text-left text-sm">
+            <table className="w-full min-w-[820px] text-left text-sm">
               <thead className="admin-tabel-head">
                 <tr>
                   <th className="px-3 py-3">Tài khoản</th>
                   <th className="px-3 py-3">Họ và tên</th>
                   <th className="px-3 py-3">Vai trò</th>
+                  <th className="px-3 py-3">Đơn vị</th>
                   <th className="px-3 py-3">Trạng thái</th>
                   <th className="px-3 py-3">Thao tác</th>
                 </tr>
@@ -323,6 +393,37 @@ export default function AdminUsersManager() {
 
                     <td className="px-3 py-3">
                       {user.role}
+                    </td>
+
+                    <td className="px-3 py-3">
+                      {user.role === "ADMIN" ? (
+                        "Tất cả đơn vị"
+                      ) : (
+                        <select
+                          aria-label={`Đơn vị của ${user.username}`}
+                          value={user.unitId || ""}
+                          disabled={submitting}
+                          onChange={(event) =>
+                            void handleChangeUnit(user, event.target.value)
+                          }
+                          className="min-h-11 w-full min-w-36 rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm"
+                        >
+                          <option value="">Chưa gán</option>
+                          {user.unitId &&
+                            !activeUnits.some(
+                              (unit) => unit.unitId === user.unitId
+                            ) && (
+                              <option value={user.unitId}>
+                                {user.unitName || user.unitId}
+                              </option>
+                            )}
+                          {activeUnits.map((unit) => (
+                            <option key={unit.unitId} value={unit.unitId}>
+                              {unit.name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </td>
 
                     <td className="px-3 py-3">

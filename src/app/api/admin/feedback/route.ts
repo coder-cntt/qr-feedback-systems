@@ -19,6 +19,9 @@ type AdminFeedbackItem = {
   mailboxId: string;
   mailboxName: string;
   location: string;
+  assignedUnitId: string;
+  assignedUnitName: string;
+  canProcess: boolean;
   content: string;
   status: FeedbackStatus;
   isPublic: boolean;
@@ -126,6 +129,12 @@ export async function GET(request: Request) {
       return jsonError("Từ khóa tìm kiếm quá dài.", 400);
     }
 
+    const unitId = (searchParams.get("unitId") || "").trim();
+
+    if (unitId.length > 100) {
+      return jsonError("Mã đơn vị không hợp lệ.", 400);
+    }
+
     if (mailboxId.length > 100) {
       return jsonError("Mã hộp thư không hợp lệ.", 400);
     }
@@ -153,6 +162,7 @@ export async function GET(request: Request) {
         keyword,
         mailboxId,
         status,
+        unitId,
         actorUserId: user.userId,
       }
     );

@@ -1027,6 +1027,14 @@ function addResponse(input) {
       };
     }
 
+    // Chỉ ADMIN hoặc đơn vị được phân công mới được phản hồi.
+    requireFeedbackProcessor_(
+      requireActiveFeedbackOperator_(actorUserId),
+      feedbackData[feedbackRowIndex][
+        feedbackHeaders.indexOf("AssignedUnitID")
+      ]
+    );
+
     const now = new Date();
 
     // 4. Kiểm tra cấu trúc Responses.
@@ -1757,6 +1765,21 @@ function handleApiAction_(payload) {
     case "updateFeedbackVisibility":
       return updateFeedbackVisibility(data);
     
+    case "listUnits":
+      return listUnits(data);
+
+    case "createUnit":
+      return createUnit(data);
+
+    case "updateUnit":
+      return updateUnit(data);
+
+    case "updateUserUnit":
+      return updateUserUnit(data);
+
+    case "assignFeedbackUnit":
+      return assignFeedbackUnit(data);
+
     case "getUserSessionStatus":
       return getUserSessionStatus(data);
 
@@ -1932,6 +1955,12 @@ function updateFeedbackStatus(input) {
     }
 
     const feedbackRow = feedbackData[feedbackRowIndex];
+
+    // Chỉ ADMIN hoặc đơn vị được phân công mới được xử lý.
+    requireFeedbackProcessor_(
+      actor,
+      feedbackRow[feedbackHeaders.indexOf("AssignedUnitID")]
+    );
 
     const oldStatus = String(
       feedbackRow[feedbackIndexes.Status] || ""
@@ -2495,6 +2524,8 @@ function getUserAuthRecord(input) {
 function listAdminFeedbacks(input) {
   input = input || {};
 
+  const actor = requireActiveFeedbackOperator_(input.actorUserId);
+
   const page = Math.max(1, Math.floor(Number(input.page) || 1));
 
   const pageSize = Math.min(
@@ -2511,6 +2542,10 @@ function listAdminFeedbacks(input) {
     .toUpperCase();
 
   const mailboxFilter = String(input.mailboxId || "").trim();
+
+  // "" = tất cả, NONE = chưa phân công, MINE = đơn vị của người xem,
+  // hoặc một UnitID cụ thể.
+  const unitFilter = String(input.unitId || "").trim().toUpperCase();
 
   const allowedStatuses = [
     "NEW",
@@ -2621,6 +2656,8 @@ function listAdminFeedbacks(input) {
     };
   });
 
+  const unitMap = getUnitMap_();
+
   // Thống kê toàn bộ góp ý, không phụ thuộc bộ lọc.
   const stats = {
     total: feedbacks.length,
@@ -2628,7 +2665,11 @@ function listAdminFeedbacks(input) {
     RECEIVED: 0,
     IN_PROGRESS: 0,
     RESOLVED: 0,
-    REJECTED: 0
+    REJECTED: 0,
+    // Chưa phân công và chưa xử lý xong.
+    UNASSIGNED: 0,
+    // Của đơn vị người xem và chưa xử lý xong.
+    MY_UNIT_OPEN: 0
   };
 
   feedbacks.forEach(feedback => {
@@ -2638,6 +2679,16 @@ function listAdminFeedbacks(input) {
 
     if (Object.prototype.hasOwnProperty.call(stats, status)) {
       stats[status]++;
+    }
+
+    if (status !== "RESOLVED" && status !== "REJECTED") {
+      const unitId = String(feedback.AssignedUnitID || "").trim();
+
+      if (!unitId) {
+        stats.UNASSIGNED++;
+      } else if (unitId === actor.unitId) {
+        stats.MY_UNIT_OPEN++;
+      }
     }
   });
 
@@ -2654,6 +2705,16 @@ function listAdminFeedbacks(input) {
     }
 
     if (mailboxFilter && mailboxId !== mailboxFilter) {
+      return false;
+    }
+
+    const unitId = String(feedback.AssignedUnitID || "").trim();
+
+    if (unitFilter === "NONE") {
+      if (unitId) return false;
+    } else if (unitFilter === "MINE") {
+      if (!actor.unitId || unitId !== actor.unitId) return false;
+    } else if (unitFilter && unitId !== unitFilter) {
       return false;
     }
 
@@ -2697,12 +2758,16 @@ function listAdminFeedbacks(input) {
     .map(feedback => {
       const mailboxId = String(feedback.MailboxID || "").trim();
       const mailbox = mailboxMap[mailboxId] || {};
+      const unitId = String(feedback.AssignedUnitID || "").trim();
 
       return {
         feedbackId: String(feedback.FeedbackID || ""),
         mailboxId: mailboxId,
         mailboxName: mailbox.name || "Hòm thư góp ý",
         location: mailbox.location || "",
+        assignedUnitId: unitId,
+        assignedUnitName: getUnitName_(unitMap, unitId),
+        canProcess: canProcessFeedback_(actor, unitId),
         content: String(feedback.Content || ""),
         status: String(feedback.Status || "").toUpperCase(),
         isPublic:
@@ -2716,6 +2781,11 @@ function listAdminFeedbacks(input) {
 
   return {
     success: true,
+    viewer: {
+      role: actor.role,
+      unitId: actor.unitId,
+      unitName: getUnitName_(unitMap, actor.unitId)
+    },
     stats: stats,
     pagination: {
       page: page,
@@ -2770,6 +2840,9 @@ function getUsersSheetInfo_() {
       throw new Error("Missing Users header: " + header);
     }
   });
+
+  // Không bắt buộc: -1 nếu chưa chạy setupUnitAssignment().
+  indexes.UnitID = headers.indexOf("UnitID");
 
   return {
     sheet: sheet,
@@ -2865,7 +2938,8 @@ function requireActiveFeedbackOperator_(actorUserId) {
     userId: id,
     username: String(user[indexes.Username] || ""),
     fullName: String(user[indexes.FullName] || ""),
-    role: role
+    role: role,
+    unitId: String(user[indexes.UnitID] || "").trim()
   };
 }
 
@@ -2911,6 +2985,8 @@ function listUsers(input) {
     const values = info.sheet.getDataRange().getValues();
     const indexes = info.indexes;
 
+    const unitMap = getUnitMap_();
+
     const users = values.slice(1)
       .filter(row =>
         String(row[indexes.UserID] || "").trim() !== ""
@@ -2921,6 +2997,8 @@ function listUsers(input) {
         fullName: String(row[indexes.FullName] || ""),
         role: String(row[indexes.Role] || "").toUpperCase(),
         status: String(row[indexes.Status] || "").toUpperCase(),
+        unitId: String(row[indexes.UnitID] || "").trim(),
+        unitName: getUnitName_(unitMap, row[indexes.UnitID]),
         createdAt: row[indexes.CreatedAt] instanceof Date
           ? row[indexes.CreatedAt].toISOString()
           : null
@@ -2954,6 +3032,7 @@ function createStaff(input) {
 
   const fullName = String(input.fullName || "").trim();
   const passwordHash = String(input.passwordHash || "");
+  const unitId = String(input.unitId || "").trim().toUpperCase();
 
   if (!/^[a-z0-9._-]{3,50}$/.test(username)) {
     throw apiError_(
@@ -2992,6 +3071,11 @@ function createStaff(input) {
       throw apiError_("CONFLICT", "Username đã tồn tại.");
     }
 
+    if (unitId) {
+      requireUserUnitColumn_(info);
+      requireActiveUnit_(unitId);
+    }
+
     const now = new Date();
 
     const userData = {
@@ -3001,6 +3085,7 @@ function createStaff(input) {
       FullName: safeSheetText(fullName),
       Role: "STAFF",
       Status: "ACTIVE",
+      UnitID: unitId,
       CreatedAt: now
     };
 
@@ -3031,6 +3116,7 @@ function createStaff(input) {
         fullName: userData.FullName,
         role: userData.Role,
         status: userData.Status,
+        unitId: unitId,
         createdAt: now.toISOString()
       }
     };
@@ -3222,8 +3308,10 @@ function getAdminFeedbackDetail(input) {
   }
 
   // Xác thực ADMIN hoặc STAFF đang hoạt động.
+  let actor;
+
   try {
-    requireActiveFeedbackOperator_(actorUserId);
+    actor = requireActiveFeedbackOperator_(actorUserId);
   } catch (error) {
     return {
       success: false,
@@ -3387,7 +3475,37 @@ function getAdminFeedbackDetail(input) {
       };
     });
 
-  // 6. Trả dữ liệu chi tiết.
+  // 6. Lấy lịch sử phân công đơn vị.
+  const unitMap = getUnitMap_();
+  const assignedUnitId = String(feedback.AssignedUnitID || "").trim();
+
+  const assignmentSheet = spreadsheet.getSheetByName(
+    CONFIG.SHEETS.ASSIGNMENT_HISTORY
+  );
+
+  const assignments = (assignmentSheet ? readSheet(assignmentSheet) : [])
+    .filter(item =>
+      String(item.FeedbackID || "").trim() === feedbackId
+    )
+    .sort((a, b) => {
+      return new Date(a.CreatedAt || 0).getTime() -
+        new Date(b.CreatedAt || 0).getTime();
+    })
+    .map(item => {
+      const changedBy = String(item.ChangedBy || "").trim();
+      const user = userMap[changedBy] || {};
+
+      return {
+        historyId: String(item.HistoryID || ""),
+        fromUnitName: getUnitName_(unitMap, item.FromUnitID),
+        toUnitName: getUnitName_(unitMap, item.ToUnitID),
+        changedByName: user.fullName || "Người quản trị",
+        note: String(item.Note || ""),
+        createdAt: toIso(item.CreatedAt)
+      };
+    });
+
+  // 7. Trả dữ liệu chi tiết.
   // Không trả TrackingCodeHash hoặc PasswordHash.
   return {
     success: true,
@@ -3403,6 +3521,10 @@ function getAdminFeedbackDetail(input) {
       description: mailbox
         ? String(mailbox.Description || "")
         : "",
+      assignedUnitId: assignedUnitId,
+      assignedUnitName: getUnitName_(unitMap, assignedUnitId),
+      canProcess: canProcessFeedback_(actor, assignedUnitId),
+      canUnassign: actor.role === "ADMIN",
       content: String(feedback.Content || ""),
       status: String(feedback.Status || "").toUpperCase(),
       isPublic:
@@ -3413,7 +3535,8 @@ function getAdminFeedbackDetail(input) {
       respondedAt: toIso(feedback.RespondedAt)
     },
     responses: feedbackResponses,
-    history: feedbackHistory
+    history: feedbackHistory,
+    assignments: assignments
   };
 }
 
@@ -3461,8 +3584,10 @@ function updateFeedbackVisibility(input) {
     lock.waitLock(10000);
 
     // Chỉ ADMIN và STAFF đang hoạt động mới được thực hiện.
+    let actor;
+
     try {
-      requireActiveFeedbackOperator_(actorUserId);
+      actor = requireActiveFeedbackOperator_(actorUserId);
     } catch (error) {
       return {
         success: false,
@@ -3516,6 +3641,12 @@ function updateFeedbackVisibility(input) {
         message: "Không tìm thấy góp ý."
       };
     }
+
+    // Chỉ ADMIN hoặc đơn vị được phân công mới được thay đổi.
+    requireFeedbackProcessor_(
+      actor,
+      values[rowIndex][headers.indexOf("AssignedUnitID")]
+    );
 
     const rowNumber = rowIndex + 1;
     const currentValue =
@@ -3884,4 +4015,681 @@ function clearLoginFailures(input) {
   return {
     success: true
   };
+}
+
+
+/* =========================================================
+ * ĐƠN VỊ VÀ PHÂN CÔNG GÓP Ý
+ *
+ * - ADMIN phân công từng góp ý cho một đơn vị.
+ * - STAFF xem được mọi góp ý nhưng chỉ xử lý góp ý đang thuộc
+ *   đơn vị mình, và có thể chuyển tiếp cho đơn vị khác.
+ * ========================================================= */
+
+const UNIT_HEADERS = [
+  "UnitID",
+  "Name",
+  "Description",
+  "Status",
+  "CreatedAt"
+];
+
+const ASSIGNMENT_HISTORY_HEADERS = [
+  "HistoryID",
+  "FeedbackID",
+  "FromUnitID",
+  "ToUnitID",
+  "ChangedBy",
+  "Note",
+  "CreatedAt"
+];
+
+
+/**
+ * Chạy MỘT LẦN trong trình soạn thảo Apps Script khi nâng cấp.
+ *
+ * Tạo sheet Units, AssignmentHistory và thêm cột
+ * Users.UnitID, Feedbacks.AssignedUnitID ở cuối bảng.
+ * Không sửa dữ liệu cũ; chạy lại nhiều lần vẫn an toàn.
+ */
+function setupUnitAssignment() {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+
+  function ensureHeaders(sheetName, requiredHeaders, createIfMissing) {
+    let sheet = spreadsheet.getSheetByName(sheetName);
+
+    if (!sheet) {
+      if (!createIfMissing) {
+        throw new Error("Không tìm thấy Sheet " + sheetName + ".");
+      }
+
+      sheet = spreadsheet.insertSheet(sheetName);
+    }
+
+    const lastColumn = sheet.getLastColumn();
+
+    const headers = lastColumn < 1
+      ? []
+      : sheet
+        .getRange(1, 1, 1, lastColumn)
+        .getValues()[0]
+        .map(value => String(value).trim());
+
+    requiredHeaders
+      .filter(header => !headers.includes(header))
+      .forEach(header => {
+        const column = headers.length + 1;
+
+        if (column > sheet.getMaxColumns()) {
+          sheet.insertColumnAfter(sheet.getMaxColumns());
+        }
+
+        sheet.getRange(1, column).setValue(header);
+        headers.push(header);
+
+        console.log("Đã thêm cột " + sheetName + "." + header);
+      });
+  }
+
+  const lock = LockService.getScriptLock();
+
+  try {
+    lock.waitLock(10000);
+
+    ensureHeaders(CONFIG.SHEETS.UNITS, UNIT_HEADERS, true);
+    ensureHeaders(
+      CONFIG.SHEETS.ASSIGNMENT_HISTORY,
+      ASSIGNMENT_HISTORY_HEADERS,
+      true
+    );
+    ensureHeaders(CONFIG.SHEETS.USERS, ["UnitID"], false);
+    ensureHeaders(CONFIG.SHEETS.FEEDBACKS, ["AssignedUnitID"], false);
+
+    SpreadsheetApp.flush();
+  } finally {
+    if (lock.hasLock()) {
+      lock.releaseLock();
+    }
+  }
+
+  return testConnection();
+}
+
+
+/**
+ * Đọc một sheet kèm vị trí các cột bắt buộc.
+ */
+function readTable_(sheetName, requiredHeaders) {
+  const sheet = SpreadsheetApp
+    .getActiveSpreadsheet()
+    .getSheetByName(sheetName);
+
+  if (!sheet || sheet.getLastColumn() < 1) {
+    throw new Error(
+      "Sheet " + sheetName +
+      " chưa sẵn sàng. Hãy chạy setupUnitAssignment()."
+    );
+  }
+
+  const values = sheet.getDataRange().getValues();
+  const headers = values[0].map(value => String(value).trim());
+  const indexes = {};
+
+  headers.forEach((header, index) => {
+    indexes[header] = index;
+  });
+
+  const missing = requiredHeaders.filter(
+    header => !headers.includes(header)
+  );
+
+  if (missing.length > 0) {
+    throw new Error(
+      "Thiếu cột trong " + sheetName + ": " + missing.join(", ") +
+      ". Hãy chạy setupUnitAssignment()."
+    );
+  }
+
+  return {
+    sheet: sheet,
+    headers: headers,
+    indexes: indexes,
+    rows: values.slice(1)
+  };
+}
+
+
+/**
+ * Thêm một dòng theo tên cột.
+ */
+function appendRecord_(table, record) {
+  const row = table.headers.map(header =>
+    Object.prototype.hasOwnProperty.call(record, header)
+      ? record[header]
+      : ""
+  );
+
+  const rowNumber = table.sheet.getLastRow() + 1;
+
+  table.sheet
+    .getRange(rowNumber, 1, 1, row.length)
+    .setValues([row]);
+
+  table.sheet
+    .getRange(rowNumber, table.indexes.CreatedAt + 1)
+    .setNumberFormat("dd/MM/yyyy HH:mm:ss");
+}
+
+
+/**
+ * Ánh xạ UnitID sang thông tin đơn vị.
+ * Trả về rỗng nếu chưa có sheet Units.
+ */
+function getUnitMap_() {
+  const sheet = SpreadsheetApp
+    .getActiveSpreadsheet()
+    .getSheetByName(CONFIG.SHEETS.UNITS);
+
+  const map = {};
+
+  if (!sheet || sheet.getLastRow() < 2) {
+    return map;
+  }
+
+  const table = readTable_(CONFIG.SHEETS.UNITS, UNIT_HEADERS);
+
+  table.rows.forEach(row => {
+    const unitId = String(row[table.indexes.UnitID] || "").trim();
+
+    if (!unitId) return;
+
+    map[unitId] = {
+      name: String(row[table.indexes.Name] || ""),
+      status: String(row[table.indexes.Status] || "").trim().toUpperCase()
+    };
+  });
+
+  return map;
+}
+
+
+function getUnitName_(unitMap, unitId) {
+  const id = String(unitId || "").trim();
+
+  if (!id) return "";
+
+  return unitMap[id] ? unitMap[id].name : id;
+}
+
+
+function requireActiveUnit_(unitId) {
+  const unit = getUnitMap_()[unitId];
+
+  if (!unit) {
+    throw apiError_("NOT_FOUND", "Không tìm thấy đơn vị.");
+  }
+
+  if (unit.status !== "ACTIVE") {
+    throw apiError_("CONFLICT", "Đơn vị này đã ngừng hoạt động.");
+  }
+
+  return unit;
+}
+
+
+function requireUserUnitColumn_(info) {
+  if (info.indexes.UnitID === -1) {
+    throw new Error(
+      "Thiếu cột Users.UnitID. Hãy chạy setupUnitAssignment()."
+    );
+  }
+}
+
+
+/**
+ * ADMIN xử lý được mọi góp ý.
+ * STAFF chỉ xử lý góp ý đang được phân công cho đơn vị mình.
+ */
+function canProcessFeedback_(actor, assignedUnitId) {
+  if (actor.role === "ADMIN") return true;
+
+  const unitId = String(assignedUnitId || "").trim();
+
+  return unitId !== "" && unitId === actor.unitId;
+}
+
+
+function requireFeedbackProcessor_(actor, assignedUnitId) {
+  if (canProcessFeedback_(actor, assignedUnitId)) return;
+
+  if (!actor.unitId) {
+    throw apiError_(
+      "FORBIDDEN",
+      "Tài khoản của bạn chưa được gán đơn vị. Vui lòng liên hệ ADMIN."
+    );
+  }
+
+  throw apiError_(
+    "FORBIDDEN",
+    String(assignedUnitId || "").trim()
+      ? "Góp ý này thuộc đơn vị khác nên bạn chỉ có thể xem."
+      : "Góp ý này chưa được ADMIN phân công nên bạn chỉ có thể xem."
+  );
+}
+
+
+/**
+ * Danh sách đơn vị. ADMIN và STAFF đều xem được.
+ */
+function listUnits(input) {
+  input = input || {};
+
+  requireActiveFeedbackOperator_(input.actorUserId);
+
+  const units = readTable_(CONFIG.SHEETS.UNITS, UNIT_HEADERS);
+  const users = getUsersSheetInfo_();
+  const feedbacks = readTable_(
+    CONFIG.SHEETS.FEEDBACKS,
+    ["Status", "AssignedUnitID"]
+  );
+
+  requireUserUnitColumn_(users);
+
+  const staffCount = {};
+  const openCount = {};
+  const totalCount = {};
+
+  users.sheet.getDataRange().getValues().slice(1).forEach(row => {
+    const unitId = String(row[users.indexes.UnitID] || "").trim();
+
+    if (
+      unitId &&
+      String(row[users.indexes.Status] || "")
+        .trim().toUpperCase() === "ACTIVE"
+    ) {
+      staffCount[unitId] = (staffCount[unitId] || 0) + 1;
+    }
+  });
+
+  feedbacks.rows.forEach(row => {
+    const unitId = String(
+      row[feedbacks.indexes.AssignedUnitID] || ""
+    ).trim();
+
+    if (!unitId) return;
+
+    totalCount[unitId] = (totalCount[unitId] || 0) + 1;
+
+    if (isOpenStatus_(row[feedbacks.indexes.Status])) {
+      openCount[unitId] = (openCount[unitId] || 0) + 1;
+    }
+  });
+
+  return {
+    success: true,
+    units: units.rows
+      .map(row => {
+        const unitId = String(row[units.indexes.UnitID] || "").trim();
+
+        return {
+          unitId: unitId,
+          name: String(row[units.indexes.Name] || ""),
+          description: String(row[units.indexes.Description] || ""),
+          status: String(row[units.indexes.Status] || "")
+            .trim().toUpperCase(),
+          staffCount: staffCount[unitId] || 0,
+          openCount: openCount[unitId] || 0,
+          totalCount: totalCount[unitId] || 0
+        };
+      })
+      .filter(unit => unit.unitId !== "")
+  };
+}
+
+
+function isOpenStatus_(status) {
+  return !["RESOLVED", "REJECTED"].includes(
+    String(status || "").trim().toUpperCase()
+  );
+}
+
+
+function validateUnitInput_(input) {
+  const name = String(input.name || "").trim();
+  const description = String(input.description || "").trim();
+
+  if (!name) {
+    throw apiError_("INVALID_INPUT", "Vui lòng nhập tên đơn vị.");
+  }
+
+  if (name.length > 200) {
+    throw apiError_(
+      "INVALID_INPUT",
+      "Tên đơn vị không được vượt quá 200 ký tự."
+    );
+  }
+
+  if (description.length > 1000) {
+    throw apiError_(
+      "INVALID_INPUT",
+      "Mô tả không được vượt quá 1000 ký tự."
+    );
+  }
+
+  return { name: name, description: description };
+}
+
+
+function assertUnitNameAvailable_(table, name, exceptUnitId) {
+  const duplicate = table.rows.some(row =>
+    String(row[table.indexes.UnitID] || "").trim() !== exceptUnitId &&
+    String(row[table.indexes.Name] || "")
+      .trim().toLowerCase() === name.toLowerCase()
+  );
+
+  if (duplicate) {
+    throw apiError_("CONFLICT", "Tên đơn vị đã tồn tại.");
+  }
+}
+
+
+/**
+ * ADMIN tạo đơn vị. Mã theo dạng DV001, DV002...
+ */
+function createUnit(input) {
+  input = input || {};
+
+  const data = validateUnitInput_(input);
+  const lock = LockService.getScriptLock();
+
+  try {
+    lock.waitLock(10000);
+
+    requireActiveAdmin_(input.actorUserId);
+
+    const table = readTable_(CONFIG.SHEETS.UNITS, UNIT_HEADERS);
+
+    assertUnitNameAvailable_(table, data.name, "");
+
+    const maxNumber = table.rows.reduce((max, row) => {
+      const match = String(row[table.indexes.UnitID] || "")
+        .trim().match(/^DV(\d+)$/i);
+
+      return match ? Math.max(max, Number(match[1])) : max;
+    }, 0);
+
+    const unitId = "DV" + String(maxNumber + 1).padStart(3, "0");
+
+    appendRecord_(table, {
+      UnitID: unitId,
+      Name: safeSheetText(data.name),
+      Description: safeSheetText(data.description),
+      Status: "ACTIVE",
+      CreatedAt: new Date()
+    });
+
+    return {
+      success: true,
+      message: "Tạo đơn vị thành công.",
+      unitId: unitId
+    };
+
+  } finally {
+    if (lock.hasLock()) {
+      lock.releaseLock();
+    }
+  }
+}
+
+
+/**
+ * ADMIN cập nhật hoặc ngừng hoạt động đơn vị.
+ */
+function updateUnit(input) {
+  input = input || {};
+
+  const unitId = String(input.unitId || "").trim().toUpperCase();
+  const status = String(input.status || "").trim().toUpperCase();
+  const data = validateUnitInput_(input);
+
+  if (!["ACTIVE", "INACTIVE"].includes(status)) {
+    throw apiError_("INVALID_INPUT", "Trạng thái đơn vị không hợp lệ.");
+  }
+
+  const lock = LockService.getScriptLock();
+
+  try {
+    lock.waitLock(10000);
+
+    requireActiveAdmin_(input.actorUserId);
+
+    const table = readTable_(CONFIG.SHEETS.UNITS, UNIT_HEADERS);
+
+    const rowIndex = table.rows.findIndex(row =>
+      unitId !== "" &&
+      String(row[table.indexes.UnitID] || "").trim() === unitId
+    );
+
+    if (rowIndex === -1) {
+      throw apiError_("NOT_FOUND", "Không tìm thấy đơn vị.");
+    }
+
+    assertUnitNameAvailable_(table, data.name, unitId);
+
+    // Không để góp ý đang xử lý bị kẹt ở đơn vị đã ngừng hoạt động.
+    if (status === "INACTIVE") {
+      const feedbacks = readTable_(
+        CONFIG.SHEETS.FEEDBACKS,
+        ["Status", "AssignedUnitID"]
+      );
+
+      const openCount = feedbacks.rows.filter(row =>
+        String(row[feedbacks.indexes.AssignedUnitID] || "")
+          .trim() === unitId &&
+        isOpenStatus_(row[feedbacks.indexes.Status])
+      ).length;
+
+      if (openCount > 0) {
+        throw apiError_(
+          "CONFLICT",
+          "Đơn vị còn " + openCount +
+          " góp ý chưa xử lý xong. Hãy chuyển sang đơn vị khác trước."
+        );
+      }
+    }
+
+    const rowNumber = rowIndex + 2;
+
+    const updates = {
+      Name: safeSheetText(data.name),
+      Description: safeSheetText(data.description),
+      Status: status
+    };
+
+    Object.keys(updates).forEach(header => {
+      table.sheet
+        .getRange(rowNumber, table.indexes[header] + 1)
+        .setValue(updates[header]);
+    });
+
+    return {
+      success: true,
+      message: "Cập nhật đơn vị thành công."
+    };
+
+  } finally {
+    if (lock.hasLock()) {
+      lock.releaseLock();
+    }
+  }
+}
+
+
+/**
+ * ADMIN gán tài khoản STAFF vào đơn vị.
+ * unitId rỗng: bỏ gán, tài khoản chỉ còn quyền xem.
+ */
+function updateUserUnit(input) {
+  input = input || {};
+
+  const targetUserId = String(input.userId || "").trim();
+  const unitId = String(input.unitId || "").trim().toUpperCase();
+
+  const lock = LockService.getScriptLock();
+
+  try {
+    lock.waitLock(10000);
+
+    requireActiveAdmin_(input.actorUserId);
+
+    const info = getUsersSheetInfo_();
+    requireUserUnitColumn_(info);
+
+    const rows = info.sheet.getDataRange().getValues().slice(1);
+
+    const rowIndex = rows.findIndex(row =>
+      targetUserId !== "" &&
+      String(row[info.indexes.UserID] || "").trim() === targetUserId
+    );
+
+    if (rowIndex === -1) {
+      throw apiError_("NOT_FOUND", "Không tìm thấy tài khoản.");
+    }
+
+    const role = String(rows[rowIndex][info.indexes.Role] || "")
+      .trim().toUpperCase();
+
+    if (role !== "STAFF") {
+      throw apiError_(
+        "CONFLICT",
+        "Chỉ gán đơn vị cho tài khoản STAFF. ADMIN quản lý tất cả đơn vị."
+      );
+    }
+
+    if (unitId) {
+      requireActiveUnit_(unitId);
+    }
+
+    info.sheet
+      .getRange(rowIndex + 2, info.indexes.UnitID + 1)
+      .setValue(unitId);
+
+    return {
+      success: true,
+      message: unitId
+        ? "Đã gán đơn vị cho tài khoản."
+        : "Đã bỏ gán đơn vị của tài khoản."
+    };
+
+  } finally {
+    if (lock.hasLock()) {
+      lock.releaseLock();
+    }
+  }
+}
+
+
+/**
+ * Phân công hoặc chuyển góp ý sang đơn vị khác.
+ *
+ * - ADMIN: mọi góp ý; được bỏ phân công (unitId rỗng).
+ * - STAFF: chỉ góp ý đang thuộc đơn vị mình.
+ */
+function assignFeedbackUnit(input) {
+  input = input || {};
+
+  const feedbackId = String(input.feedbackId || "").trim();
+  const unitId = String(input.unitId || "").trim().toUpperCase();
+  const note = String(input.note || "").trim();
+
+  if (!feedbackId || feedbackId.length > 100) {
+    throw apiError_("INVALID_INPUT", "Mã góp ý không hợp lệ.");
+  }
+
+  if (note.length > 1000) {
+    throw apiError_(
+      "INVALID_INPUT",
+      "Ghi chú không được vượt quá 1000 ký tự."
+    );
+  }
+
+  const lock = LockService.getScriptLock();
+
+  try {
+    lock.waitLock(10000);
+
+    const actor = requireActiveFeedbackOperator_(input.actorUserId);
+
+    const feedbacks = readTable_(
+      CONFIG.SHEETS.FEEDBACKS,
+      ["FeedbackID", "AssignedUnitID", "UpdatedAt"]
+    );
+
+    const rowIndex = feedbacks.rows.findIndex(row =>
+      String(row[feedbacks.indexes.FeedbackID] || "").trim() === feedbackId
+    );
+
+    if (rowIndex === -1) {
+      throw apiError_("NOT_FOUND", "Không tìm thấy góp ý.");
+    }
+
+    const oldUnitId = String(
+      feedbacks.rows[rowIndex][feedbacks.indexes.AssignedUnitID] || ""
+    ).trim();
+
+    requireFeedbackProcessor_(actor, oldUnitId);
+
+    if (!unitId && actor.role !== "ADMIN") {
+      throw apiError_("INVALID_INPUT", "Vui lòng chọn đơn vị tiếp nhận.");
+    }
+
+    if (unitId === oldUnitId) {
+      return {
+        success: true,
+        changed: false,
+        message: "Góp ý đang ở đơn vị này."
+      };
+    }
+
+    const unit = unitId ? requireActiveUnit_(unitId) : null;
+
+    const history = readTable_(
+      CONFIG.SHEETS.ASSIGNMENT_HISTORY,
+      ASSIGNMENT_HISTORY_HEADERS
+    );
+
+    const now = new Date();
+
+    appendRecord_(history, {
+      HistoryID: Utilities.getUuid(),
+      FeedbackID: feedbackId,
+      FromUnitID: oldUnitId,
+      ToUnitID: unitId,
+      ChangedBy: actor.userId,
+      Note: safeSheetText(note),
+      CreatedAt: now
+    });
+
+    feedbacks.sheet
+      .getRange(rowIndex + 2, feedbacks.indexes.AssignedUnitID + 1)
+      .setValue(unitId);
+
+    feedbacks.sheet
+      .getRange(rowIndex + 2, feedbacks.indexes.UpdatedAt + 1)
+      .setValue(now)
+      .setNumberFormat("dd/MM/yyyy HH:mm:ss");
+
+    return {
+      success: true,
+      changed: true,
+      message: unit
+        ? "Đã chuyển góp ý cho " + unit.name + "."
+        : "Đã bỏ phân công góp ý."
+    };
+
+  } finally {
+    if (lock.hasLock()) {
+      lock.releaseLock();
+    }
+  }
 }
