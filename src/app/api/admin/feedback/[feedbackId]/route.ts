@@ -50,6 +50,13 @@ type AdminFeedbackDetailResult = {
   feedback?: FeedbackDetail | null;
   responses?: FeedbackResponseItem[];
   history?: FeedbackHistoryItem[];
+  // Chỉ có khi người xem là ADMIN.
+  sender?: {
+    name: string;
+    phone: string;
+    rank: string;
+    unit: string;
+  } | null;
   assignments?: Array<{
     historyId: string;
     fromUnitName: string;

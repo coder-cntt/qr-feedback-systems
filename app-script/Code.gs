@@ -2730,7 +2730,9 @@ function listAdminFeedbacks(input) {
     // Chưa phân công và chưa xử lý xong.
     UNASSIGNED: 0,
     // Của đơn vị người xem và chưa xử lý xong.
-    MY_UNIT_OPEN: 0
+    MY_UNIT_OPEN: 0,
+    MY_UNIT_NEW: 0,
+    MY_UNIT_IN_PROGRESS: 0
   };
 
   feedbacks.forEach(feedback => {
@@ -2749,6 +2751,9 @@ function listAdminFeedbacks(input) {
         stats.UNASSIGNED++;
       } else if (unitId === actor.unitId) {
         stats.MY_UNIT_OPEN++;
+
+        if (status === "NEW") stats.MY_UNIT_NEW++;
+        if (status === "IN_PROGRESS") stats.MY_UNIT_IN_PROGRESS++;
       }
     }
   });
@@ -3369,10 +3374,10 @@ function getAdminFeedbackDetail(input) {
   }
 
   // Xác thực ADMIN hoặc STAFF đang hoạt động.
-  let operator;
+  let actor;
 
   try {
-    operator = requireActiveFeedbackOperator_(actorUserId);
+    actor = requireActiveFeedbackOperator_(actorUserId);
   } catch (error) {
     return {
       success: false,
@@ -3597,8 +3602,9 @@ function getAdminFeedbackDetail(input) {
     },
     responses: feedbackResponses,
     history: feedbackHistory,
+    assignments: assignments,
     // Thông tin người gửi chỉ trả cho tài khoản ADMIN.
-    sender: operator.role === "ADMIN"
+    sender: actor.role === "ADMIN"
       ? {
           name: String(feedback.SenderName || ""),
           phone: String(feedback.SenderPhone || ""),

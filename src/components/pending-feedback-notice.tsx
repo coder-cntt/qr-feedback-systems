@@ -33,9 +33,16 @@ export default function PendingFeedbackNotice() {
         const result = await response.json();
 
         if (response.ok && result.success && result.stats) {
+          // STAFF chỉ được nhắc về góp ý của đơn vị mình.
+          const isStaff = result.viewer?.role === "STAFF";
+          const { stats } = result;
+
           setCounts({
-            NEW: Number(result.stats.NEW) || 0,
-            IN_PROGRESS: Number(result.stats.IN_PROGRESS) || 0,
+            NEW: Number(isStaff ? stats.MY_UNIT_NEW : stats.NEW) || 0,
+            IN_PROGRESS:
+              Number(
+                isStaff ? stats.MY_UNIT_IN_PROGRESS : stats.IN_PROGRESS
+              ) || 0,
           });
         }
       } catch {
