@@ -2,6 +2,10 @@
 "use client";
 
 import { FormEvent, useState } from "react";
+import {
+  getFeedbackStatusClass,
+  getFeedbackStatusLabel,
+} from "@/lib/feedback-status";
 
 type FeedbackLookup = {
   feedbackId: string;
@@ -22,14 +26,6 @@ type LookupResponse = {
   success: boolean;
   message?: string;
   feedback?: FeedbackLookup;
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  NEW: "Mới tiếp nhận",
-  RECEIVED: "Đã tiếp nhận",
-  IN_PROGRESS: "Đang xử lý",
-  RESOLVED: "Đã giải quyết",
-  REJECTED: "Từ chối xử lý",
 };
 
 function formatDate(value: string | null) {
@@ -151,18 +147,20 @@ export default function LookupPage() {
       {feedback && (
         <div className="mt-5 space-y-4">
           <section className="public-panel">
-            <div className="public-panel-heading">
+            <div className="public-panel-heading flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <h2 className="text-xl font-bold text-slate-900">
                 Thông tin góp ý
               </h2>
 
-              <span className="rounded-full bg-primary-light px-3 py-1 text-sm font-semibold text-primary-dark">
-                {STATUS_LABELS[feedback.status] || feedback.status}
+              <span
+                className={`shrink-0 rounded-full border px-3 py-1 text-sm font-semibold ${getFeedbackStatusClass(feedback.status)}`}
+              >
+                {getFeedbackStatusLabel(feedback.status)}
               </span>
             </div>
 
-            <div className='p-4 sm:p-6'>
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="p-4 sm:p-6">
+              <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <p className="text-sm text-slate-500">Mã góp ý</p>
                   <p className="mt-1 break-all font-medium text-slate-900">
@@ -191,17 +189,16 @@ export default function LookupPage() {
                   </p>
                 </div>
               </div>
-            </div>
-            
 
-            <div className="public-feedback-content mt-5 break-words whitespace-pre-wrap leading-8">
-              <p className="text-sm font-medium text-slate-500">
-                Nội dung góp ý
-              </p>
+              <div className="public-feedback-content mt-5">
+                <p className="text-sm font-medium text-slate-600">
+                  Nội dung góp ý
+                </p>
 
-              <p className="mt-2 whitespace-pre-wrap break-words leading-7 text-slate-800">
-                {feedback.content}
-              </p>
+                <p className="mt-2 whitespace-pre-wrap break-words leading-7 text-slate-800">
+                  {feedback.content}
+                </p>
+              </div>
             </div>
           </section>
 
@@ -213,11 +210,11 @@ export default function LookupPage() {
             </div>
 
             {feedback.responses.length === 0 ? (
-              <p className="mt-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
+              <p className="m-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600 sm:m-6">
                 Chưa có phản hồi. Vui lòng quay lại kiểm tra sau.
               </p>
             ) : (
-              <div className="mt-5 space-y-4">
+              <div className="space-y-4 p-4 sm:p-6">
                 {feedback.responses.map((response) => (
                   <div
                     key={response.responseId}
@@ -227,7 +224,7 @@ export default function LookupPage() {
                       {response.content}
                     </p>
 
-                    <p className="mt-3 text-xs text-slate-500">
+                    <p className="mt-3 text-xs text-slate-600">
                       {formatDate(response.createdAt)}
                     </p>
                   </div>

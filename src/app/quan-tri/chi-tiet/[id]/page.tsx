@@ -3,6 +3,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import {
+  getFeedbackStatusClass,
+  getFeedbackStatusLabel,
+} from "@/lib/feedback-status";
 import { useParams } from "next/navigation";
 
 type Feedback = {
@@ -55,37 +59,11 @@ type DetailResult = {
 };
 
 const STATUS_OPTIONS = [
-  { value: "NEW", label: "Mới" },
+  { value: "NEW", label: "Mới tiếp nhận" },
   { value: "IN_PROGRESS", label: "Đang xử lý" },
   { value: "RESOLVED", label: "Đã giải quyết" },
-  { value: "REJECTED", label: "Từ chối" },
+  { value: "REJECTED", label: "Đã từ chối" },
 ];
-
-function getStatusLabel(status: string) {
-  return (
-    STATUS_OPTIONS.find((item) => item.value === status)?.label ||
-    status
-  );
-}
-
-function getStatusStyle(status: string) {
-  switch (status) {
-    case "NEW":
-      return "bg-blue-100 text-blue-700";
-
-    case "IN_PROGRESS":
-      return "bg-amber-100 text-amber-700";
-
-    case "RESOLVED":
-      return "bg-green-100 text-green-700";
-
-    case "REJECTED":
-      return "bg-red-100 text-red-700";
-
-    default:
-      return "bg-slate-100 text-slate-700";
-  }
-}
 
 function formatDate(value: string | null) {
   if (!value) return "Chưa có thông tin";
@@ -374,9 +352,9 @@ export default function FeedbackDetailPage() {
           </div>
 
           <span
-            className={`w-fit rounded-xl px-4 py-2 text-sm font-bold shadow-sm ${getStatusStyle(feedback.status)}`}
+            className={`w-fit shrink-0 rounded-xl border px-4 py-2 text-sm font-bold shadow-sm ${getFeedbackStatusClass(feedback.status)}`}
           >
-            {getStatusLabel(feedback.status)}
+            {getFeedbackStatusLabel(feedback.status)}
           </span>
         </div>
       </div>
@@ -502,7 +480,7 @@ export default function FeedbackDetailPage() {
                 Trạng thái công khai
               </p>
 
-              <p className="mt-1 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-slate-600">
                 {feedback.isPublic
                   ? "Góp ý và toàn bộ phản hồi đang được công khai."
                   : "Góp ý và toàn bộ phản hồi đang ở chế độ riêng tư."}
@@ -515,8 +493,8 @@ export default function FeedbackDetailPage() {
               disabled={visibilitySubmitting}
               className={`min-h-11 w-full rounded-lg px-5 py-2.5 text-sm font-bold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${
                 feedback.isPublic
-                  ? "bg-amber-600 hover:bg-amber-700"
-                  : "bg-emerald-600 hover:bg-emerald-700"
+                  ? "bg-amber-700 hover:bg-amber-800"
+                  : "bg-emerald-700 hover:bg-emerald-800"
               }`}
             >
               {visibilitySubmitting
@@ -559,7 +537,7 @@ export default function FeedbackDetailPage() {
               value={newStatus}
               onChange={(event) => setNewStatus(event.target.value)}
               disabled={submitting}
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm"
             >
               {STATUS_OPTIONS.map((item) => (
                 <option key={item.value} value={item.value}>
@@ -586,10 +564,10 @@ export default function FeedbackDetailPage() {
               rows={5}
               disabled={submitting}
               placeholder="Nhập nội dung phản hồi cho ý kiến này..."
-              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm leading-6 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base leading-6 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm sm:leading-6"
             />
 
-            <p className="mt-1 text-right text-xs text-slate-400">
+            <p className="mt-1 text-right text-xs text-slate-500">
               {newResponse.length}/5000
             </p>
           </div>
@@ -616,7 +594,7 @@ export default function FeedbackDetailPage() {
           <h3 className="text-lg font-extrabold text-[#35451A]">
             Lịch sử xử lý ({responses.length + history.length})
           </h3>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-slate-600">
             Theo dõi các phản hồi và thay đổi trạng thái của góp ý
           </p>
         </div>
@@ -645,7 +623,7 @@ export default function FeedbackDetailPage() {
                         {item.adminName}
                       </p>
 
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-600">
                         {formatDate(item.createdAt)}
                       </p>
                     </div>
@@ -679,11 +657,11 @@ export default function FeedbackDetailPage() {
                     className="rounded-r-xl border-l-4 border-[#82964B] bg-[#F5F7EF] py-3 pl-4 pr-3"
                   >
                     <p className="text-sm font-semibold text-slate-800">
-                      {getStatusLabel(item.oldStatus)} →{" "}
-                      {getStatusLabel(item.newStatus)}
+                      {getFeedbackStatusLabel(item.oldStatus)} →{" "}
+                      {getFeedbackStatusLabel(item.newStatus)}
                     </p>
 
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-600">
                       {item.changedByName} · {formatDate(item.createdAt)}
                     </p>
 

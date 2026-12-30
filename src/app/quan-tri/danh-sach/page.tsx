@@ -3,6 +3,10 @@
 
 import Link from "next/link";
 import {
+  getFeedbackStatusClass,
+  getFeedbackStatusLabel,
+} from "@/lib/feedback-status";
+import {
   useCallback,
   useEffect,
   useState,
@@ -48,32 +52,6 @@ const STATUS_OPTIONS = [
   { value: "RESOLVED", label: "Đã giải quyết" },
   { value: "REJECTED", label: "Đã từ chối" },
 ];
-
-const STATUS_LABELS: Record<string, string> = {
-  NEW: "Mới tiếp nhận",
-  IN_PROGRESS: "Đang xử lý",
-  RESOLVED: "Đã giải quyết",
-  REJECTED: "Đã từ chối",
-};
-
-function statusClass(status: string) {
-  switch (status) {
-    case "RESOLVED":
-      return "border border-emerald-200 bg-emerald-50 text-emerald-700";
-
-    case "IN_PROGRESS":
-      return "border border-blue-200 bg-blue-50 text-blue-700";
-
-    case "REJECTED":
-      return "border border-red-200 bg-red-50 text-red-700";
-
-    case "RECEIVED":
-      return "border border-indigo-200 bg-indigo-50 text-indigo-700";
-
-    default:
-      return "border border-amber-200 bg-amber-50 text-amber-800";
-  }
-}
 
 function formatDate(value: string | null) {
   if (!value) return "Chưa có thông tin";
@@ -194,7 +172,7 @@ export default function FeedbackListPage() {
           Danh sách góp ý
         </h2>
 
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-600">
           Theo dõi, tìm kiếm và quản lý các ý kiến được gửi đến hệ thống.
         </p>
       </div>
@@ -233,7 +211,7 @@ export default function FeedbackListPage() {
               }
               placeholder="Nhập FeedbackID, nội dung hoặc hòm thư..."
               maxLength={200}
-              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-base outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm"
             />
           </div>
 
@@ -251,7 +229,7 @@ export default function FeedbackListPage() {
               onChange={(event) =>
                 handleStatusChange(event.target.value)
               }
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm"
             >
               {STATUS_OPTIONS.map((option) => (
                 <option
@@ -350,9 +328,9 @@ export default function FeedbackListPage() {
                       </h4>
 
                       <span
-                        className={`rounded-full px-3 py-1 text-xs font-medium ${statusClass(item.status)}`}
+                        className={`rounded-full border px-3 py-1 text-xs font-medium ${getFeedbackStatusClass(item.status)}`}
                       >
-                        {STATUS_LABELS[item.status] || item.status}
+                        {getFeedbackStatusLabel(item.status)}
                       </span>
                     </div>
 
@@ -360,7 +338,7 @@ export default function FeedbackListPage() {
                       {item.content}
                     </p>
 
-                    <div className="mt-3 flex flex-col gap-1 text-xs text-slate-400 sm:flex-row sm:flex-wrap sm:gap-x-4">
+                    <div className="mt-3 flex flex-col gap-1 text-xs text-slate-600 sm:flex-row sm:flex-wrap sm:gap-x-4">
                       <span className="break-all">
                         Mã: {item.feedbackId}
                       </span>

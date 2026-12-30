@@ -19,7 +19,7 @@ export default function NotFound() {
         </p>
 
         <Link
-          href="/trang-chu"
+          href="/"
           className="mt-8 inline-flex rounded-lg bg-primary px-6 py-3 font-semibold text-white transition hover:bg-primary-dark"
         >
           Quay về trang chủ

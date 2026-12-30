@@ -60,7 +60,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-[70vh] items-center justify-center px-4 py-10">
+    <div className="flex min-h-[70vh] items-center justify-center px-4 py-10">
       <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="mb-8 text-center">
           <h1 className="text-2xl font-bold text-slate-900">
@@ -135,6 +135,6 @@ export default function LoginPage() {
           </button>
         </form>
       </section>
-    </main>
+    </div>
   );
 }

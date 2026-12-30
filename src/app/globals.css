@@ -35,13 +35,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
-
 button:not(:disabled),
 select {
   cursor: pointer;
@@ -59,11 +52,6 @@ select:focus-visible {
   html {
     scroll-behavior: auto;
   }
-}
-
-/* Chỉ bỏ gạch chân, không ghi đè màu chữ của Link */
-a {
-  text-decoration: none;
 }
 
 ::selection {
@@ -180,9 +168,13 @@ a {
 
 /* Responsive safeguards */
 @layer components {
+  /* Không đặt max-width cho .public-page: sẽ ghi đè max-w-4xl ở trên */
+  .public-page {
+    min-width: 0;
+  }
+
   .admin-page,
   .admin-panel,
-  .public-page,
   .public-panel {
     min-width: 0;
     max-width: 100%;

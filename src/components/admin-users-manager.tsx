@@ -189,7 +189,7 @@ export default function AdminUsersManager() {
         <h2 className="text-xl font-bold text-slate-900">
           Quản lý tài khoản
         </h2>
-        <p className="mt-1 text-sm text-slate-500">
+        <p className="mt-1 text-sm text-slate-600">
           Tạo và quản lý tài khoản nhân viên sử dụng hệ thống.
         </p>
       </div>
@@ -226,7 +226,7 @@ export default function AdminUsersManager() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="nguyenvana"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
             />
           </div>
 
@@ -240,7 +240,7 @@ export default function AdminUsersManager() {
               value={fullName}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="Nguyễn Văn A"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
             />
           </div>
 
@@ -257,7 +257,7 @@ export default function AdminUsersManager() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Ít nhất 12 ký tự"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-base sm:text-sm"
             />
           </div>
 
@@ -385,7 +385,7 @@ export default function AdminUsersManager() {
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Nhập mật khẩu mới, tối thiểu 12 ký tự"
-              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
             />
 
             <button

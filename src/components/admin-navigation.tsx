@@ -26,7 +26,7 @@ export default function AdminNavigation({
 
   return (
     <aside className="h-fit rounded-2xl border border-[#DCE4C8] bg-white p-2 shadow-sm sm:p-4">
-      <p className="mb-3 hidden px-3 text-xs md:block font-bold uppercase tracking-wider text-[#89916B]">
+      <p className="mb-3 hidden px-3 text-xs md:block font-bold uppercase tracking-wider text-[#59652C]">
         Menu quản trị
       </p>
 

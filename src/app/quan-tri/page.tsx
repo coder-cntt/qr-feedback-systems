@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { callAppsScript } from "@/lib/app-script";
+import {
+  getFeedbackStatusClass,
+  getFeedbackStatusLabel,
+} from "@/lib/feedback-status";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -44,27 +48,6 @@ function formatDate(value: string | null) {
     timeStyle: "short",
     timeZone: "Asia/Ho_Chi_Minh",
   }).format(date);
-}
-
-const statusLabels: Record<string, string> = {
-  NEW: "Mới tiếp nhận",
-  RECEIVED: "Đã tiếp nhận",
-  IN_PROGRESS: "Đang xử lý",
-  RESOLVED: "Đã giải quyết",
-  REJECTED: "Đã từ chối",
-};
-
-function statusClass(status: string) {
-  switch (status) {
-    case "RESOLVED":
-      return "bg-green-50 text-green-700";
-    case "IN_PROGRESS":
-      return "bg-blue-50 text-blue-700";
-    case "REJECTED":
-      return "bg-red-50 text-red-700";
-    default:
-      return "bg-amber-50 text-amber-700";
-  }
 }
 
 export default async function AdminDashboardPage() {
@@ -269,9 +252,9 @@ export default async function AdminDashboardPage() {
 
                     <div className="flex shrink-0 flex-row items-center justify-between gap-3 sm:flex-col sm:items-end">
                       <span
-                        className={`rounded-full px-3 py-1.5 text-xs font-bold ${statusClass(item.status)}`}
+                        className={`rounded-full border px-3 py-1.5 text-xs font-bold ${getFeedbackStatusClass(item.status)}`}
                       >
-                        {statusLabels[item.status] || item.status}
+                        {getFeedbackStatusLabel(item.status)}
                       </span>
 
                       <Link

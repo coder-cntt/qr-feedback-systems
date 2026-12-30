@@ -1,6 +1,10 @@
 "use client";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
+import {
+  FEEDBACK_STATUS_LABELS,
+  getFeedbackStatusClass,
+} from "@/lib/feedback-status";
 
 type MailboxStats = {
   total: number;
@@ -37,14 +41,6 @@ const EMPTY_STATS: MailboxStats = {
   IN_PROGRESS: 0,
   RESOLVED: 0,
   REJECTED: 0,
-};
-
-const STATUS_LABELS: Record<string, string> = {
-  NEW: "Mới tiếp nhận",
-  RECEIVED: "Đã tiếp nhận",
-  IN_PROGRESS: "Đang xử lý",
-  RESOLVED: "Đã giải quyết",
-  REJECTED: "Đã từ chối",
 };
 
 function getMailboxUrl(mailboxId: string) {
@@ -467,7 +463,7 @@ function handleDownloadQr(mailboxId: string) {
               required
               disabled={submitting}
               placeholder="Ví dụ: Hòm thư Phòng Công tác sinh viên"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm"
             />
           </div>
 
@@ -487,7 +483,7 @@ function handleDownloadQr(mailboxId: string) {
               required
               disabled={submitting}
               placeholder="Ví dụ: Tầng 1, khu nhà A"
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm"
             />
           </div>
 
@@ -507,7 +503,7 @@ function handleDownloadQr(mailboxId: string) {
               rows={3}
               disabled={submitting}
               placeholder="Mô tả mục đích hoặc thông tin của hòm thư..."
-              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm"
             />
           </div>
 
@@ -527,7 +523,7 @@ function handleDownloadQr(mailboxId: string) {
                   setStatus(event.target.value as "ACTIVE" | "INACTIVE")
                 }
                 disabled={submitting}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-primary"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-primary sm:text-sm"
               >
                 <option value="ACTIVE">Đang hoạt động</option>
                 <option value="INACTIVE">Ngừng hoạt động</option>
@@ -582,7 +578,7 @@ function handleDownloadQr(mailboxId: string) {
             Quản lý hòm thư QR
           </h2>
 
-          <p className="mt-2 text-sm leading-6 text-slate-500">
+          <p className="mt-2 text-sm leading-6 text-slate-600">
             Quản lý địa điểm tiếp nhận góp ý và mã QR tương ứng.
           </p>
         </div>
@@ -653,7 +649,7 @@ function handleDownloadQr(mailboxId: string) {
             <p className="text-sm font-semibold">{item.label}</p>
 
             <span
-              className={`flex h-10 w-10 items-center justify-center rounded-xl text-lg font-bold ${item.iconColor}`}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-base sm:h-10 sm:w-10 sm:text-lg font-bold ${item.iconColor}`}
             >
               {item.icon}
             </span>
@@ -672,13 +668,13 @@ function handleDownloadQr(mailboxId: string) {
           value={search}
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Tìm theo tên, mã hoặc địa điểm..."
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#7A8740] focus:bg-white focus:ring-2 focus:ring-[#7A8740]/20"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-base text-slate-800 sm:text-sm outline-none transition placeholder:text-slate-400 focus:border-[#7A8740] focus:bg-white focus:ring-2 focus:ring-[#7A8740]/20"
         />
 
         <select
           value={filterStatus}
           onChange={(event) => setFilterStatus(event.target.value)}
-          className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 outline-none transition focus:border-[#7A8740] focus:ring-2 focus:ring-[#7A8740]/20 sm:w-auto"
+          className="min-h-11 w-full min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-base font-medium text-slate-700 outline-none sm:text-sm transition focus:border-[#7A8740] focus:ring-2 focus:ring-[#7A8740]/20 sm:w-auto"
         >
           <option value="ALL">Tất cả trạng thái</option>
           <option value="ACTIVE">Đang hoạt động</option>
@@ -769,21 +765,13 @@ function handleDownloadQr(mailboxId: string) {
                         </p>
                       </div>
 
-                      {Object.entries(STATUS_LABELS).map(([key, label]) => {
-                        const styles: Record<string, string> = {
-                          NEW: "border-blue-200 bg-blue-50 text-blue-700",
-                          RECEIVED: "border-cyan-200 bg-cyan-50 text-cyan-700",
-                          IN_PROGRESS: "border-amber-200 bg-amber-50 text-amber-700",
-                          RESOLVED: "border-emerald-200 bg-emerald-50 text-emerald-700",
-                          REJECTED: "border-rose-200 bg-rose-50 text-rose-700",
-                        };
-
+                      {Object.entries(FEEDBACK_STATUS_LABELS).map(([key, label]) => {
                         return (
                           <div
                             key={key}
-                            className={`rounded-xl border p-3 ${styles[key] || "border-slate-200 bg-slate-50 text-slate-700"}`}
+                            className={`rounded-xl border p-3 ${getFeedbackStatusClass(key)}`}
                           >
-                            <p className="text-xs font-semibold opacity-80">
+                            <p className="text-xs font-semibold">
                               {label}
                             </p>
                             <p className="mt-2 text-xl font-extrabold">
@@ -887,7 +875,7 @@ function handleDownloadQr(mailboxId: string) {
         </section>
       )}
 
-      <p className="text-xs leading-6 text-slate-400">
+      <p className="text-xs leading-6 text-slate-600">
         Lưu ý: Hòm thư không bị xóa khỏi hệ thống. Khi chuyển sang trạng thái
         ngừng hoạt động, dữ liệu góp ý cũ vẫn được bảo toàn.
       </p>
