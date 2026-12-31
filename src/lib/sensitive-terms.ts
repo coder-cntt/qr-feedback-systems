@@ -2,7 +2,7 @@
  * Tìm và che các cụm từ giống phiên hiệu, vị trí hoặc số liên lạc trước khi
  * công khai. Không thể bắt hết, nên người duyệt vẫn phải đọc lại.
  */
-export const HIDDEN_TEXT = "[đã ẩn]";
+export const HIDDEN_TEXT = "[ẩn]";
 
 /** Chạy trên bản không dấu, chữ hoa và chữ thường giữ nguyên. */
 const PATTERNS = [

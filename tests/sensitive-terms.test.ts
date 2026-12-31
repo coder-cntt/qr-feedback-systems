@@ -4,16 +4,16 @@ import { findSensitiveTerms, hideSensitiveTerms } from "@/lib/sensitive-terms";
 
 describe("nhận diện và che cụm từ", () => {
   it.each([
-    ["Tiểu đoàn 14 cần quạt", "[đã ẩn] cần quạt"],
-    ["dai doi 3, tieu doan so 9 thieu nuoc", "[đã ẩn], [đã ẩn] thieu nuoc"],
-    ["TĐ 14 và ĐĐ3 thiếu nước", "[đã ẩn] và [đã ẩn] thiếu nước"],
-    ["Nhà ăn c3d1 hỏng đèn", "Nhà ăn [đã ẩn] hỏng đèn"],
-    ["Gọi 0912 345 678 nhé", "Gọi [đã ẩn] nhé"],
-    ["Gọi +84 912.345.678", "Gọi [đã ẩn]"],
-    ["Máy bàn 028 3822 1234.", "Máy bàn [đã ẩn]."],
-    ["Thư về nam.a@example.com", "Thư về [đã ẩn]"],
-    ["Mã SD330-BOX0001-000001-K7QM4XTP của tôi", "Mã [đã ẩn] của tôi"],
-    ["Ở 10.0451, 105.7469", "Ở [đã ẩn]"],
+    ["Tiểu đoàn 14 cần quạt", "[ẩn] cần quạt"],
+    ["dai doi 3, tieu doan so 9 thieu nuoc", "[ẩn], [ẩn] thieu nuoc"],
+    ["TĐ 14 và ĐĐ3 thiếu nước", "[ẩn] và [ẩn] thiếu nước"],
+    ["Nhà ăn c3d1 hỏng đèn", "Nhà ăn [ẩn] hỏng đèn"],
+    ["Gọi 0912 345 678 nhé", "Gọi [ẩn] nhé"],
+    ["Gọi +84 912.345.678", "Gọi [ẩn]"],
+    ["Máy bàn 028 3822 1234.", "Máy bàn [ẩn]."],
+    ["Thư về nam.a@example.com", "Thư về [ẩn]"],
+    ["Mã SD330-BOX0001-000001-K7QM4XTP của tôi", "Mã [ẩn] của tôi"],
+    ["Ở 10.0451, 105.7469", "Ở [ẩn]"],
   ])("%s", (content, expected) => {
     expect(hideSensitiveTerms(content)).toBe(expected);
     // Gõ dấu tách rời cũng phải nhận ra.

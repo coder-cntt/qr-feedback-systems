@@ -6,7 +6,6 @@ import SubmitButton from "@/components/submit-button";
 import { getErrorMessage, refreshData, requestJson } from "@/lib/admin-client";
 import {
   findSensitiveTerms,
-  HIDDEN_TEXT,
   hideSensitiveTerms,
 } from "@/lib/sensitive-terms";
 import { VISIBILITY_LABELS, type Visibility } from "@/lib/visibility";
@@ -189,7 +188,7 @@ export default function PublishPanel({ feedback, responses, onChanged }: Props) 
 
 type Draft = { key: string; label: string; original: string; value: string };
 
-/** Bản xem trước đã tự che; người duyệt sửa thêm rồi mới xác nhận. */
+/** Bắt đầu từ nguyên văn, cảnh báo và gợi ý che, đọc lại rồi mới xác nhận. */
 function PublishForm({
   feedback,
   responses,
@@ -213,20 +212,20 @@ function PublishForm({
       key,
       label,
       original: content,
-      // Bản đã duyệt trước đó được giữ, chưa có thì tự che từ nguyên văn.
-      value: publicContent ?? hideSensitiveTerms(content),
+      // Đã có bản công khai thì sửa tiếp bản đó.
+      value: publicContent ?? content,
     }))
   );
-  const [confirmedTerms, setConfirmedTerms] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   const terms = findSensitiveTerms(drafts.map((draft) => draft.value));
-  // Sửa tiếp mà còn cụm từ khác thì phải xác nhận lại.
-  const confirmed = terms.length > 0 && confirmedTerms === terms.join("\n");
   const isEmpty = drafts.some((draft) => !draft.value.trim());
 
   function edit(key: string, value: string) {
+    // Nội dung đã đổi thì phải đọc và xác nhận lại.
+    setConfirmed(false);
     setDrafts((current) =>
       current.map((draft) => (draft.key === key ? { ...draft, value } : draft))
     );
@@ -249,7 +248,7 @@ function PublishForm({
           responseId: draft.key,
           content: draft.value,
         })),
-        confirmSensitive: confirmed,
+        confirmSensitive: true,
       });
 
       await refreshData();
@@ -268,16 +267,14 @@ function PublishForm({
       <div>
         <h4 className="font-bold text-slate-900">Bản sẽ hiện công khai</h4>
         <p className="mt-1 text-sm text-slate-600">
-          Phần giống phiên hiệu, vị trí hay số liên lạc đã được thay bằng{" "}
-          {HIDDEN_TEXT}. Hệ thống có thể bỏ sót, hãy đọc lại và sửa trực tiếp nếu
-          cần. Nguyên văn không thay đổi.
+          Đọc lại và sửa trực tiếp nếu cần. Hệ thống có thể bỏ sót thông tin nhạy
+          cảm. Nguyên văn không thay đổi.
         </p>
       </div>
 
       {drafts.map((draft) => {
-        const hidden = findSensitiveTerms([draft.original]).filter(
-          (term) => !draft.value.includes(term)
-        );
+        const draftTerms = findSensitiveTerms([draft.value]);
+        const suggestion = hideSensitiveTerms(draft.value);
         const id = `public-${draft.key || "content"}`;
 
         return (
@@ -298,15 +295,6 @@ function PublishForm({
                   Dùng nguyên văn
                 </button>
               )}
-              {draft.value !== hideSensitiveTerms(draft.value) && (
-                <button
-                  type="button"
-                  onClick={() => edit(draft.key, hideSensitiveTerms(draft.value))}
-                  className="min-h-9 text-sm font-semibold text-primary underline"
-                >
-                  Tự che
-                </button>
-              )}
             </div>
             <textarea
               id={id}
@@ -316,35 +304,48 @@ function PublishForm({
               onChange={(event) => edit(draft.key, event.target.value)}
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base leading-7 sm:text-sm sm:leading-6"
             />
-            {hidden.length > 0 && (
-              <p className="mt-1 text-xs text-slate-600">
-                Đã che: {hidden.join(", ")}
-              </p>
+            {draftTerms.length > 0 && (
+              <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                <p>
+                  <strong>⚠ Có thể lộ thông tin:</strong>{" "}
+                  {draftTerms.join(", ")}.
+                </p>
+                <p className="mt-2 font-semibold">Gợi ý sửa thành:</p>
+                <p className="mt-1 whitespace-pre-wrap break-words rounded-md bg-white p-2 text-slate-800">
+                  {suggestion}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => edit(draft.key, suggestion)}
+                  className="mt-2 min-h-11 rounded-lg border border-amber-400 bg-white px-4 py-2 font-semibold text-amber-900 hover:bg-amber-100"
+                >
+                  Dùng gợi ý
+                </button>
+              </div>
             )}
           </div>
         );
       })}
 
-      {terms.length > 0 && (
-        <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          <p>
-            <strong>Bản công khai vẫn còn:</strong> {terms.join(", ")}.
-          </p>
-          <label className="mt-2 flex items-start gap-3">
-            <input
-              type="checkbox"
-              checked={confirmed}
-              onChange={(event) =>
-                setConfirmedTerms(event.target.checked ? terms.join("\n") : "")
-              }
-              className="mt-0.5 h-5 w-5 shrink-0 accent-amber-700"
-            />
-            <span className="font-medium">
-              Tôi đã đọc và xác nhận được phép công khai các cụm từ này.
-            </span>
-          </label>
-        </div>
-      )}
+      <label
+        className={`flex items-start gap-3 rounded-lg border p-3 text-sm font-medium ${
+          terms.length > 0
+            ? "border-amber-300 bg-amber-50 text-amber-900"
+            : "border-slate-200 bg-slate-50 text-slate-800"
+        }`}
+      >
+        <input
+          type="checkbox"
+          checked={confirmed}
+          onChange={(event) => setConfirmed(event.target.checked)}
+          className="mt-0.5 h-5 w-5 shrink-0 accent-emerald-700"
+        />
+        <span>
+          {terms.length > 0
+            ? `Tôi đã đọc và xác nhận được phép công khai: ${terms.join(", ")}.`
+            : "Tôi đã đọc lại và xác nhận công khai nội dung này."}
+        </span>
+      </label>
 
       {error && (
         <p role="alert" className="text-sm font-medium text-red-700">
@@ -357,7 +358,7 @@ function PublishForm({
           type="submit"
           pending={submitting}
           pendingText="Đang công khai..."
-          disabled={isEmpty || (terms.length > 0 && !confirmed)}
+          disabled={isEmpty || !confirmed}
           className={PRIMARY_BUTTON}
         >
           {feedback.visibility === "PUBLIC"

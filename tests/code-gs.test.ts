@@ -173,12 +173,12 @@ describe("mặc định: đơn vị tự công khai", () => {
 
   it("STAFF tự che rồi công khai góp ý của đơn vị mình", () => {
     const id = resolved("Gọi 0900 000 000");
-    const hide = (text: string) => text.replace("0900 000 000", "[đã ẩn]");
+    const hide = (text: string) => text.replace("0900 000 000", "[ẩn]");
 
     expect(detail(id, "a").feedback.canPublish).toBe(true);
     expect(approve(id, "b", hide)).toMatchObject({ errorCode: "FORBIDDEN" });
     expect(approve(id, "a", hide)).toMatchObject({ visibility: "PUBLIC" });
-    expect(publicItems()[0].content).toBe("Gọi [đã ẩn]");
+    expect(publicItems()[0].content).toBe("Gọi [ẩn]");
     expect(reply(id, "Đã xong")).toMatchObject({ needsReview: false });
     expect(publicItems()[0].responses).toHaveLength(1);
 
@@ -238,13 +238,13 @@ describe("khi bật bước duyệt", () => {
   it("chỉ hiện và chỉ tìm được trên bản đã che, nguyên văn không đổi", () => {
     const original = "=Quạt hỏng, gọi 0900 000 000";
     const id = resolved(original, "Gọi 0900 000 000 nhé");
-    const hide = (text: string) => text.replace("0900 000 000", "[đã ẩn]");
+    const hide = (text: string) => text.replace("0900 000 000", "[ẩn]");
 
     expect(approve(id, "admin", hide)).toMatchObject({ visibility: "PUBLIC" });
     expect(publicItems()).toMatchObject([
       {
-        content: "=Quạt hỏng, gọi [đã ẩn]",
-        responses: [{ content: "Gọi [đã ẩn] nhé" }],
+        content: "=Quạt hỏng, gọi [ẩn]",
+        responses: [{ content: "Gọi [ẩn] nhé" }],
       },
     ]);
     expect(JSON.stringify(publicItems())).not.toContain("0900");
@@ -254,7 +254,7 @@ describe("khi bật bước duyệt", () => {
     // Cán bộ và người giữ mã đầy đủ đọc được nguyên văn.
     expect(detail(id).feedback).toMatchObject({
       content: original,
-      publicContent: "=Quạt hỏng, gọi [đã ẩn]",
+      publicContent: "=Quạt hỏng, gọi [ẩn]",
     });
     expect(lookup(id).content).toBe(original);
     expect(rows("Feedbacks")[0].Content).toBe(original);
@@ -270,7 +270,7 @@ describe("khi bật bước duyệt", () => {
   it("mã cũ không có đuôi bí mật chỉ đọc được bản đã che", () => {
     const id = resolved("Gọi 0900 000 000", "Đã gọi 0900 000 000");
 
-    approve(id, "admin", (text) => text.replace("0900 000 000", "[đã ẩn]"));
+    approve(id, "admin", (text) => text.replace("0900 000 000", "[ẩn]"));
 
     const old = id.slice(0, -9);
 
@@ -283,7 +283,7 @@ describe("khi bật bước duyệt", () => {
 
     const result = lookup(old);
 
-    expect(result.content).toBe("Gọi [đã ẩn]");
+    expect(result.content).toBe("Gọi [ẩn]");
     expect(JSON.stringify(result)).not.toContain("0900");
   });
 

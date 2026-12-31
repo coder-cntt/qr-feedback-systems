@@ -39,7 +39,7 @@
 - Cập nhật trạng thái, phản hồi và quản lý việc công khai góp ý.
 - Quản lý đơn vị, tài khoản và cài đặt (chỉ ADMIN).
 - **Công khai góp ý:** STAFF tự xem lại, che thông tin nhạy cảm rồi công khai góp ý của đơn vị mình. ADMIN có thể bật bước duyệt trong Cài đặt; khi đó STAFF chỉ đề nghị và mọi phản hồi mới của STAFF trên góp ý đang công khai phải duyệt lại.
-- **Bản công khai riêng:** trước khi công khai, hệ thống tự thay cụm từ giống phiên hiệu, vị trí, số điện thoại, email và mã tra cứu bằng `[đã ẩn]`. Người duyệt đọc, sửa thêm rồi mới xác nhận; nếu vẫn còn cụm từ như vậy thì phải tích xác nhận. Trang công khai chỉ hiện và chỉ tìm kiếm trên bản này. Cán bộ và người gửi có mã đầy đủ vẫn đọc được nguyên văn.
+- **Bản công khai riêng:** màn hình công khai hiện nguyên văn, cảnh báo cụm từ giống phiên hiệu, vị trí, số điện thoại, email, mã tra cứu và gợi ý bản thay bằng `[ẩn]`. Cán bộ dùng gợi ý hoặc tự sửa, rồi phải tích xác nhận mới đăng được. Trang công khai chỉ hiện và chỉ tìm kiếm trên bản này. Cán bộ và người gửi có mã đầy đủ vẫn đọc được nguyên văn.
 - Bộ nhận diện (`src/lib/sensitive-terms.ts`) có thể bỏ sót, ví dụ tên người, quân số, vũ khí hoặc số viết bằng chữ, nên vẫn cần đọc kỹ.
 
 Trạng thái góp ý:
