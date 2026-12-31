@@ -138,6 +138,10 @@ const SETTINGS = {
 };
 
 describe("chưa chạy setupPublicReview", () => {
+  beforeEach(() => {
+    call("updateSettings", { ...SETTINGS, codePrefix: "SD330" });
+  });
+
   it("bảy sheet cũ giữ nguyên cấu trúc, không tự tạo sheet", () => {
     const headers = Object.values(sheets).map((sheet) => sheet[0].length);
     const id = resolved("Quạt hỏng", "Đã thay");
@@ -164,8 +168,35 @@ describe("chưa chạy setupPublicReview", () => {
   });
 });
 
-describe("duyệt công khai", () => {
+describe("mặc định: đơn vị tự công khai", () => {
   beforeEach(() => app.run("setupPublicReview"));
+
+  it("STAFF tự che rồi công khai góp ý của đơn vị mình", () => {
+    const id = resolved("Gọi 0900 000 000");
+    const hide = (text: string) => text.replace("0900 000 000", "[đã ẩn]");
+
+    expect(detail(id, "a").feedback.canPublish).toBe(true);
+    expect(approve(id, "b", hide)).toMatchObject({ errorCode: "FORBIDDEN" });
+    expect(approve(id, "a", hide)).toMatchObject({ visibility: "PUBLIC" });
+    expect(publicItems()[0].content).toBe("Gọi [đã ẩn]");
+    expect(reply(id, "Đã xong")).toMatchObject({ needsReview: false });
+    expect(publicItems()[0].responses).toHaveLength(1);
+
+    // Phản hồi có cụm từ cần che thì tạm ẩn, chính đơn vị xem lại được.
+    expect(
+      reply(id, "Gọi 0900 000 000", "a", { hasSensitiveTerms: true })
+    ).toMatchObject({ needsReview: true });
+    expect(publicItems()).toHaveLength(0);
+    expect(approve(id, "a", hide)).toMatchObject({ visibility: "PUBLIC" });
+    expect(JSON.stringify(publicItems())).not.toContain("0900");
+  });
+});
+
+describe("khi bật bước duyệt", () => {
+  beforeEach(() => {
+    app.run("setupPublicReview");
+    call("updateSettings", { ...SETTINGS, codePrefix: "SD330" });
+  });
 
   it("chạy lại setupPublicReview không mất dữ liệu", () => {
     setPublic(resolved(), "a");
@@ -293,16 +324,6 @@ describe("duyệt công khai", () => {
       }).success
     ).toBe(false);
     expect(publicItems()).toHaveLength(0);
-  });
-
-  it("tắt bước duyệt thì đơn vị tự công khai được", () => {
-    call("updateSettings", { ...SETTINGS, requirePublishApproval: false });
-
-    const id = resolved();
-
-    expect(approve(id, "a")).toMatchObject({ visibility: "PUBLIC" });
-    expect(reply(id, "Thêm")).toMatchObject({ needsReview: false });
-    expect(publicItems()).toHaveLength(1);
   });
 
   it("góp ý đã công khai từ trước vẫn hiện như cũ", () => {

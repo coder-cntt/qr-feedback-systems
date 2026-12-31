@@ -127,7 +127,7 @@ function isFeedbackPublic_(status, isPublic) {
 
 
 // Phiên bản của file này. Xem tại /api/health để biết đã triển khai bản nào.
-const CODE_VERSION = "1.2.0";
+const CODE_VERSION = "1.2.1";
 
 const CODE_PREFIX_PATTERN = /^[A-Z0-9]{2,10}$/;
 
@@ -1296,7 +1296,8 @@ function addResponse(input) {
       );
     }
 
-    // Phản hồi mới của STAFF, hoặc có cụm từ cần che, phải được duyệt lại.
+    // Phản hồi có cụm từ cần che phải được xem lại; khi bật bước duyệt thì
+    // mọi phản hồi mới của STAFF cũng vậy.
     // Ẩn góp ý trước khi ghi để phản hồi không kịp hiện ra ngoài.
     const isPublicIndex = feedbackHeaders.indexOf("IsPublic");
     const needsReview =
@@ -1368,7 +1369,7 @@ function addResponse(input) {
     return {
       success: true,
       message: needsReview
-        ? "Đã gửi phản hồi. Góp ý tạm ẩn khỏi trang công khai cho đến khi phản hồi mới được duyệt."
+        ? "Đã gửi phản hồi. Góp ý tạm ẩn khỏi trang công khai cho đến khi bản công khai được xem lại."
         : "Gửi phản hồi thành công.",
       needsReview: needsReview,
       responseId: responseData.ResponseID,
@@ -5649,8 +5650,8 @@ const DEFAULT_SETTINGS = {
   codePrefix: "SD330",
   // Hiện tên đơn vị phụ trách cho người chưa đăng nhập.
   showUnitPublic: true,
-  // STAFF muốn công khai góp ý thì phải được ADMIN duyệt.
-  requirePublishApproval: true
+  // Bật thì STAFF chỉ đề nghị công khai, ADMIN duyệt mới hiện.
+  requirePublishApproval: false
 };
 
 
@@ -5876,7 +5877,7 @@ function savePublicReview_(feedbackId, records, actorUserId) {
 
 
 /**
- * PUBLIC: đang công khai. PENDING: đơn vị đề nghị, chờ duyệt.
+ * PUBLIC: đang công khai. PENDING: chờ xem lại hoặc chờ duyệt.
  */
 function getVisibility_(feedback, review) {
   if (isTrue_(feedback.IsPublic)) return "PUBLIC";

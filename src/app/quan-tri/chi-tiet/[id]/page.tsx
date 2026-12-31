@@ -301,7 +301,7 @@ export default function FeedbackDetailPage() {
         showSnackbar(done + errors.join(" "), "error");
       } else if (needsReview) {
         showSnackbar(
-          "Đã gửi phản hồi. Góp ý tạm ẩn khỏi trang công khai cho đến khi phản hồi mới được duyệt."
+          "Đã gửi phản hồi. Góp ý tạm ẩn khỏi trang công khai cho đến khi bản công khai được xem lại."
         );
       } else if (statusUpdated) {
         showSnackbar(

@@ -103,9 +103,9 @@ export default function AdminDashboard({ isAdmin }: { isAdmin: boolean }) {
       show: Boolean(stats?.APPROVAL),
       text: isAdmin
         ? `${count(stats?.APPROVAL)} góp ý chờ bạn duyệt công khai.`
-        : `${count(stats?.APPROVAL)} góp ý của đơn vị đang chờ ADMIN duyệt công khai.`,
+        : `${count(stats?.APPROVAL)} góp ý của đơn vị đang chờ duyệt công khai.`,
       href: "/quan-tri/danh-sach?unit=&view=APPROVAL",
-      action: isAdmin ? "Duyệt" : "Theo dõi",
+      action: isAdmin ? "Duyệt" : "Xem",
       urgent: false,
     },
     {

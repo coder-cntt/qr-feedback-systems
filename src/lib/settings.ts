@@ -16,5 +16,5 @@ export const DEFAULT_SETTINGS: Settings = {
   supportName: "Tổ CNTT",
   codePrefix: "SD330",
   showUnitPublic: true,
-  requirePublishApproval: true,
+  requirePublishApproval: false,
 };

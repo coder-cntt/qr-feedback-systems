@@ -37,7 +37,7 @@ const NOTES: Record<Visibility, string> = {
   PRIVATE:
     "Chỉ cán bộ xem được. Khi đã giải quyết hoặc từ chối, người gửi vẫn đọc được phản hồi bằng mã tra cứu có đuôi ngẫu nhiên.",
   PENDING:
-    "Đơn vị đề nghị công khai và đang chờ ADMIN duyệt. Trang công khai chưa hiện góp ý này.",
+    "Trang công khai chưa hiện góp ý này. Cần có người xem lại bản công khai rồi xác nhận.",
   PUBLIC:
     "Bản công khai hiện trên trang chủ khi góp ý ở trạng thái Đã giải quyết.",
 };

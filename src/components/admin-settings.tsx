@@ -64,7 +64,7 @@ const SWITCH_FIELDS: { key: SwitchField; label: string; note: string }[] = [
   {
     key: "requirePublishApproval",
     label: "ADMIN duyệt trước khi công khai góp ý",
-    note: "Khi tắt, đơn vị tự công khai góp ý của mình mà không cần duyệt.",
+    note: "Khi tắt, đơn vị tự xem lại, che thông tin rồi công khai góp ý của mình.",
   },
 ];
 
