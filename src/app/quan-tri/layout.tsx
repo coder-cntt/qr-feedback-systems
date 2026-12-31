@@ -49,7 +49,7 @@ export default async function AdminLayout({
   return (
     <div className="min-h-[70vh] bg-background">
       <div className="mx-auto max-w-7xl px-4 py-5 sm:px-5 sm:py-8">
-        <div className="mb-3 flex items-center justify-between gap-3 rounded-2xl border border-[#DCE4C8] bg-gradient-to-r from-[#F4F7EB] to-white px-4 py-3 sm:mb-8 sm:p-5 ">
+        <div className="print:hidden mb-3 flex items-center justify-between gap-3 rounded-2xl border border-[#DCE4C8] bg-gradient-to-r from-[#F4F7EB] to-white px-4 py-3 sm:mb-8 sm:p-5 ">
           <div className="min-w-0">
             <h1 className="text-lg sm:text-2xl font-bold text-slate-900">
               Khu vực quản trị
@@ -74,9 +74,11 @@ export default async function AdminLayout({
           <LogoutButton />
         </div>
 
-        <PendingFeedbackNotice />
+        <div className="print:hidden">
+          <PendingFeedbackNotice />
+        </div>
 
-        <div className="grid items-start gap-4 md:grid-cols-[240px_minmax(0,1fr)] md:gap-8">
+        <div className="grid items-start gap-4 md:grid-cols-[240px_minmax(0,1fr)] md:gap-8 print:block">
           <AdminNavigation isAdmin={user.role === "ADMIN"} />
 
           <section className="min-w-0">

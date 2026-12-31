@@ -408,3 +408,76 @@ describe("giới hạn lượt gửi", () => {
     expect(allowed.filter(Boolean)).toHaveLength(60);
   });
 });
+
+describe("báo cáo và lĩnh vực", () => {
+  const RANGE = { from: "2020-01-01T00:00:00Z", to: "2100-01-01T00:00:00Z" };
+  const report = (actorUserId: string, more = {}) =>
+    call("getReportData", { ...RANGE, actorUserId, ...more }) as Result & {
+      items: Result[];
+    };
+  const setTopic = (feedbackId: string, actorUserId: string, topicId = "an-uong") =>
+    call("setFeedbackTopics", { actorUserId, items: [{ feedbackId, topicId }] });
+
+  it("xem được báo cáo khi chưa có sheet lĩnh vực, nhưng chưa lưu được", () => {
+    const id = resolved("Quạt hỏng", "Đã thay");
+
+    expect(report("admin").items).toMatchObject([
+      {
+        feedbackId: id,
+        status: "RESOLVED",
+        topicId: null,
+        responseCount: 1,
+        content: "Quạt hỏng",
+        response: "Đã thay",
+      },
+    ]);
+    expect(setTopic(id, "a")).toMatchObject({ errorCode: "SETUP_REQUIRED" });
+    expect(Object.keys(sheets)).toHaveLength(7);
+  });
+
+  it("STAFF chỉ nhận góp ý của đơn vị mình và không ai nhận tên người gửi", () => {
+    call("createFeedback", {
+      mailboxId: "BOX0001",
+      content: "Quạt hỏng",
+      senderName: "Nguyễn Văn Kín",
+    });
+
+    expect(report("a").items).toHaveLength(1);
+    // Không xem được đơn vị khác dù tự đổi bộ lọc.
+    expect(report("b", { unitId: "DV001" }).items).toHaveLength(0);
+    expect(report("admin", { unitId: "DV002" }).items).toHaveLength(0);
+    expect(JSON.stringify(report("admin"))).not.toContain("Kín");
+  });
+
+  it("đơn vị phụ trách mới sửa được lĩnh vực, sửa lại không thêm dòng", () => {
+    app.run("setupFeedbackTopics");
+
+    const id = resolved();
+
+    expect(setTopic(id, "b")).toMatchObject({ errorCode: "FORBIDDEN" });
+    expect(setTopic(id, "a").success).toBe(true);
+    expect(setTopic(id, "a", "an-toan").success).toBe(true);
+    expect(sheets.FeedbackTopics).toHaveLength(2);
+    expect(detail(id).feedback.topicId).toBe("an-toan");
+    expect(report("admin").items[0].topicId).toBe("an-toan");
+
+    app.run("setupFeedbackTopics");
+    expect(sheets.FeedbackTopics).toHaveLength(2);
+  });
+
+  it("chỉ ADMIN sửa được danh sách lĩnh vực", () => {
+    const topics = [
+      { id: "moi", group: "Khác", name: "Mới", keywords: "", active: true },
+    ];
+
+    expect(call("getTopics", { actorUserId: "a" }).topics).toBeNull();
+    expect(call("updateTopics", { actorUserId: "a", topics })).toMatchObject({
+      errorCode: "FORBIDDEN",
+    });
+    expect(
+      call("updateTopics", { actorUserId: "admin", topics: [...topics, ...topics] })
+    ).toMatchObject({ errorCode: "INVALID_INPUT" });
+    expect(call("updateTopics", { actorUserId: "admin", topics }).success).toBe(true);
+    expect(call("getTopics", { actorUserId: "a" }).topics).toEqual(topics);
+  });
+});

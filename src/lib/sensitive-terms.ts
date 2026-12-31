@@ -27,7 +27,7 @@ const PATTERNS = [
 ];
 
 /** Bỏ dấu tiếng Việt nhưng giữ nguyên độ dài để vị trí không bị lệch. */
-function removeMarks(value: string): string {
+export function removeMarks(value: string): string {
   let result = "";
 
   for (let index = 0; index < value.length; index++) {

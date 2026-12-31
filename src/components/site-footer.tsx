@@ -36,7 +36,7 @@ async function FooterContent() {
 
 export default function SiteFooter() {
   return (
-    <footer className="mt-auto bg-[#26320F] text-white">
+    <footer className="print:hidden mt-auto bg-[#26320F] text-white">
       <div className="mx-auto flex min-h-[76px] max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-6 lg:px-8">
         <Suspense fallback={null}>
           <FooterContent />

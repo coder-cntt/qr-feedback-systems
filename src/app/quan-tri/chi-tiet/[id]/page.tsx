@@ -17,6 +17,7 @@ import {
 } from "@/components/escalation-forms";
 import PublishPanel from "@/components/publish-panel";
 import SubmitButton from "@/components/submit-button";
+import TopicField from "@/components/topic-field";
 import { refreshData, useAdminData, useUnits } from "@/lib/admin-client";
 import { ESCALATION_LABELS, getDeadline } from "@/lib/deadline";
 import type { Visibility } from "@/lib/visibility";
@@ -41,6 +42,8 @@ type Feedback = {
   content: string;
   // null: bản công khai giống nguyên văn.
   publicContent: string | null;
+  // undefined: bản Code.gs cũ chưa có lĩnh vực. null: chưa xác nhận.
+  topicId?: string | null;
   status: string;
   visibility: Visibility;
   createdAt: string | null;
@@ -416,6 +419,17 @@ export default function FeedbackDetailPage() {
               ["Cập nhật", formatDate(feedback.updatedAt)],
             ]}
           />
+
+          {feedback.topicId !== undefined && (
+            <TopicField
+              key={feedback.feedbackId}
+              feedbackId={feedback.feedbackId}
+              content={feedback.content}
+              topicId={feedback.topicId}
+              canEdit={feedback.canProcess}
+              onSaved={showSnackbar}
+            />
+          )}
 
           {sender && (
             <div className="border-t border-slate-100 pt-3">
