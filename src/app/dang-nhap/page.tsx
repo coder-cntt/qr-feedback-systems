@@ -1,8 +1,9 @@
 
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import SubmitButton from "@/components/submit-button";
 
 type LoginResponse = {
   success: boolean;
@@ -17,8 +18,20 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
+  // Next.js giữ lại state khi rời trang: xóa trạng thái chờ và mật khẩu
+  // để lần quay lại (sau khi đăng xuất) không bị kẹt.
+  useEffect(
+    () => () => {
+      setIsLoading(false);
+      setPassword("");
+    },
+    []
+  );
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (isLoading) return;
 
     setError("");
 
@@ -47,14 +60,15 @@ export default function LoginPage() {
         setError(
           result.message || "Đăng nhập không thành công. Vui lòng thử lại."
         );
+        setIsLoading(false);
         return;
       }
 
+      // Giữ trạng thái chờ cho tới khi chuyển trang xong.
       router.replace("/quan-tri");
       router.refresh();
     } catch {
       setError("Không thể kết nối đến máy chủ. Vui lòng thử lại.");
-    } finally {
       setIsLoading(false);
     }
   }
@@ -126,13 +140,14 @@ export default function LoginPage() {
             </div>
           )}
 
-          <button
+          <SubmitButton
             type="submit"
-            disabled={isLoading}
+            pending={isLoading}
+            pendingText="Đang đăng nhập..."
             className="flex h-12 w-full items-center justify-center rounded-lg bg-primary px-4 text-base font-semibold text-white transition hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            {isLoading ? "Đang đăng nhập..." : "Đăng nhập"}
-          </button>
+            Đăng nhập
+          </SubmitButton>
         </form>
       </section>
     </div>

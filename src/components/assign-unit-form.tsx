@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import SubmitButton from "@/components/submit-button";
 import {
   getErrorMessage,
   requestJson,
@@ -16,7 +17,8 @@ type AssignUnitFormProps = {
   // Cho phép chọn lại đơn vị hiện tại (khi quyết định kiến nghị).
   allowCurrent?: boolean;
   showNote?: boolean;
-  onDone: (message: string) => void;
+  // Đợi tải lại dữ liệu xong mới cho thao tác tiếp.
+  onDone: (message: string) => void | Promise<void>;
 };
 
 /** Chọn đơn vị và phân công hoặc chuyển góp ý. */
@@ -43,7 +45,7 @@ export default function AssignUnitForm({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (!unitId) return;
+    if (!unitId || submitting) return;
 
     setSubmitting(true);
     setError("");
@@ -58,9 +60,9 @@ export default function AssignUnitForm({
         { unitId: unitId === "NONE" ? "" : unitId, note }
       );
 
+      await onDone(result.message || "Đã phân công góp ý.");
       setUnitId("");
       setNote("");
-      onDone(result.message || "Đã phân công góp ý.");
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -100,17 +102,15 @@ export default function AssignUnitForm({
           )}
         </select>
 
-        <button
+        <SubmitButton
           type="submit"
-          disabled={submitting || !unitId}
+          pending={submitting}
+          pendingText="Đang chuyển..."
+          disabled={!unitId}
           className="min-h-11 shrink-0 rounded-lg bg-[#4B5320] px-4 py-2 text-sm font-bold text-white transition hover:bg-[#35451A] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {submitting
-            ? "Đang chuyển..."
-            : currentUnitId
-              ? "Chuyển đơn vị"
-              : "Phân công"}
-        </button>
+          {currentUnitId ? "Chuyển đơn vị" : "Phân công"}
+        </SubmitButton>
       </div>
 
       {showNote && (

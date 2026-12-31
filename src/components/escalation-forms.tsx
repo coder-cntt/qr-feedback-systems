@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import SubmitButton from "@/components/submit-button";
 import {
   getErrorMessage,
   requestJson,
@@ -16,7 +17,8 @@ type ApiResult = { success: boolean; message?: string };
 type EscalateFormProps = {
   feedbackId: string;
   units: Unit[];
-  onDone: (message: string) => void;
+  // Đợi tải lại dữ liệu xong mới cho thao tác tiếp.
+  onDone: (message: string) => void | Promise<void>;
 };
 
 function escalationUrl(feedbackId: string) {
@@ -40,6 +42,9 @@ export function EscalateForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (submitting) return;
+
     setSubmitting(true);
     setError("");
 
@@ -50,7 +55,7 @@ export function EscalateForm({
         { unitId, note }
       );
 
-      onDone(result.message || "Đã gửi kiến nghị.");
+      await onDone(result.message || "Đã gửi kiến nghị.");
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -114,13 +119,15 @@ export function EscalateForm({
         </p>
       )}
 
-      <button
+      <SubmitButton
         type="submit"
-        disabled={submitting || !unitId || !note.trim()}
+        pending={submitting}
+        pendingText="Đang gửi kiến nghị..."
+        disabled={!unitId || !note.trim()}
         className="admin-btn-primary min-h-11"
       >
-        {submitting ? "Đang gửi..." : "Gửi kiến nghị"}
-      </button>
+        Gửi kiến nghị
+      </SubmitButton>
     </form>
   );
 }
@@ -128,7 +135,8 @@ export function EscalateForm({
 type RespondFormProps = {
   feedbackId: string;
   ownerUnitName: string;
-  onDone: (message: string) => void;
+  // Đợi tải lại dữ liệu xong mới cho thao tác tiếp.
+  onDone: (message: string) => void | Promise<void>;
 };
 
 /** Phòng ban tiếp nhận hoặc trả lại kiến nghị. */
@@ -142,6 +150,8 @@ export function RespondEscalationForm({
   const [error, setError] = useState("");
 
   async function respond(decision: "ACCEPT" | "RETURN") {
+    if (submitting) return;
+
     if (decision === "RETURN" && !note.trim()) {
       setError("Vui lòng nhập ý kiến chỉ đạo khi trả lại đơn vị.");
       return;
@@ -157,7 +167,7 @@ export function RespondEscalationForm({
         { decision, note }
       );
 
-      onDone(result.message || "Đã trả lời kiến nghị.");
+      await onDone(result.message || "Đã trả lời kiến nghị.");
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -195,22 +205,24 @@ export function RespondEscalationForm({
       )}
 
       <div className="flex flex-wrap gap-3">
-        <button
+        <SubmitButton
           type="button"
           onClick={() => void respond("ACCEPT")}
-          disabled={submitting}
+          pending={submitting}
+          pendingText="Đang gửi trả lời..."
           className="admin-btn-primary min-h-11"
         >
           Tiếp nhận và giải quyết
-        </button>
-        <button
-          type="button"
-          onClick={() => void respond("RETURN")}
-          disabled={submitting}
-          className="admin-btn-secondary min-h-11"
-        >
-          Trả lại {ownerUnitName || "đơn vị"}
-        </button>
+        </SubmitButton>
+        {!submitting && (
+          <button
+            type="button"
+            onClick={() => void respond("RETURN")}
+            className="admin-btn-secondary min-h-11"
+          >
+            Trả lại {ownerUnitName || "đơn vị"}
+          </button>
+        )}
       </div>
     </div>
   );

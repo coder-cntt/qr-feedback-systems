@@ -510,7 +510,7 @@ export default function FeedbackList({
                             window.dispatchEvent(
                               new Event(FEEDBACK_UPDATED_EVENT)
                             );
-                            void loadFeedbacks();
+                            return loadFeedbacks();
                           }}
                         />
                       </div>

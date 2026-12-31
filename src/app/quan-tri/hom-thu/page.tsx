@@ -6,6 +6,7 @@ import {
   getFeedbackStatusClass,
 } from "@/lib/feedback-status";
 import { useSnackbar } from "@/components/snackbar";
+import SubmitButton from "@/components/submit-button";
 import { useUnits } from "@/lib/admin-client";
 
 type MailboxStats = {
@@ -214,6 +215,8 @@ export default function MailboxManagementPage() {
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (submitting) return;
 
     const cleanName = name.trim();
     const cleanDescription = description.trim();
@@ -622,17 +625,14 @@ function handleDownloadQr(mailboxId: string) {
               Hủy
             </button>
 
-            <button
+            <SubmitButton
               type="submit"
-              disabled={submitting}
+              pending={submitting}
+              pendingText="Đang lưu..."
               className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {submitting
-                ? "Đang lưu..."
-                : isEditing
-                  ? "Lưu thay đổi"
-                  : "Tạo hòm thư"}
-            </button>
+              {isEditing ? "Lưu thay đổi" : "Tạo hòm thư"}
+            </SubmitButton>
           </div>
         </form>
       </section>

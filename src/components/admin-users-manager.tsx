@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSnackbar } from "@/components/snackbar";
 
 import { useUnits } from "@/lib/admin-client";
+import SubmitButton from "@/components/submit-button";
 
 type User = {
   userId: string;
@@ -83,6 +84,8 @@ export default function AdminUsersManager() {
 
   async function handleCreateUser(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
+
     setCreateError("");
 
     if (password.length < 12) {
@@ -121,7 +124,7 @@ export default function AdminUsersManager() {
   }
 
   async function handleResetPassword() {
-    if (!selectedUser) return;
+    if (!selectedUser || submitting) return;
 
     if (newPassword.length < 12) {
       setResetError("Mật khẩu mới phải có ít nhất 12 ký tự.");
@@ -326,13 +329,14 @@ export default function AdminUsersManager() {
           </div>
 
           <div className="flex items-end">
-            <button
+            <SubmitButton
               type="submit"
-              disabled={submitting}
+              pending={submitting}
+              pendingText="Đang xử lý..."
               className="admin-btn-primary min-h-11 w-full sm:w-auto"
             >
-              {submitting ? "Đang xử lý..." : "Tạo tài khoản"}
-            </button>
+              Tạo tài khoản
+            </SubmitButton>
           </div>
 
           {createError && (
@@ -445,12 +449,13 @@ export default function AdminUsersManager() {
                       <div className="flex flex-wrap gap-3">
                         <button
                           type="button"
+                          disabled={submitting}
                           onClick={() => {
                             setSelectedUser(user);
                             setNewPassword("");
                             setResetError("");
                           }}
-                          className="inline-flex min-h-11 items-center rounded-lg border border-[#C5D3A0] bg-primary-light px-3 py-2 text-xs font-semibold text-primary-dark transition hover:bg-[#D5DEB6]"
+                          className="inline-flex min-h-11 items-center rounded-lg border border-[#C5D3A0] bg-primary-light px-3 py-2 text-xs font-semibold text-primary-dark transition hover:bg-[#D5DEB6] disabled:opacity-50"
                         >
                           Đặt lại mật khẩu
                         </button>
@@ -491,22 +496,24 @@ export default function AdminUsersManager() {
               className="min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm"
             />
 
-            <button
+            <SubmitButton
               type="button"
               onClick={() => void handleResetPassword()}
-              disabled={submitting}
+              pending={submitting}
+              pendingText="Đang đặt lại..."
               className="min-h-11 w-full rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
             >
               Xác nhận
-            </button>
+            </SubmitButton>
 
             <button
               type="button"
+              disabled={submitting}
               onClick={() => {
                 setSelectedUser(null);
                 setNewPassword("");
               }}
-              className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm sm:w-auto"
+              className="disabled:opacity-50 min-h-11 w-full rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm sm:w-auto"
             >
               Hủy
             </button>

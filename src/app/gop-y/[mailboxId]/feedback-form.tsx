@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import SubmitButton from "@/components/submit-button";
 
 const SENDER_FIELDS = [
   { key: "senderName", label: "Họ và tên", type: "text", maxLength: 100, autoComplete: "name" },
@@ -41,6 +42,9 @@ export default function FeedbackForm({
     event: React.FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
+
+    if (loading) return;
+
     setError("");
 
     const trimmedContent = content.trim();
@@ -219,13 +223,14 @@ export default function FeedbackForm({
         </div>
       )}
 
-      <button
+      <SubmitButton
         type="submit"
-        disabled={loading}
+        pending={loading}
+        pendingText="Đang gửi góp ý..."
         className="public-btn-primary"
       >
-        {loading ? "Đang gửi góp ý..." : "Gửi góp ý"}
-      </button>
+        Gửi góp ý
+      </SubmitButton>
     </form>
   );
 }

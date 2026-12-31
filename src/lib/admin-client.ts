@@ -49,22 +49,36 @@ export function getErrorMessage(error: unknown): string {
     : "Có lỗi xảy ra khi xử lý yêu cầu.";
 }
 
-/** Tải danh sách đơn vị. */
+async function fetchUnits(): Promise<Unit[]> {
+  const result = await requestJson<ApiResult & { units?: Unit[] }>(
+    "/api/admin/units"
+  );
+
+  return result.units || [];
+}
+
+/** Tải danh sách đơn vị. reload() hoàn tất khi đã có dữ liệu mới. */
 export function useUnits() {
   const [units, setUnits] = useState<Unit[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [version, setVersion] = useState(0);
 
-  const reload = useCallback(() => setVersion((value) => value + 1), []);
+  const reload = useCallback(async () => {
+    try {
+      setUnits(await fetchUnits());
+      setError("");
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
 
-    requestJson<ApiResult & { units?: Unit[] }>("/api/admin/units")
+    fetchUnits()
       .then((result) => {
         if (cancelled) return;
-        setUnits(result.units || []);
+        setUnits(result);
         setError("");
       })
       .catch((err) => {
@@ -77,7 +91,7 @@ export function useUnits() {
     return () => {
       cancelled = true;
     };
-  }, [version]);
+  }, []);
 
   return { units, loading, error, reload };
 }
