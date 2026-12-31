@@ -289,6 +289,8 @@ function listActiveMailboxes() {
     columnIndex[header] = index;
   });
 
+  const unitMap = getUnitMap_();
+
   return values.slice(1)
     .filter(row => {
       const status = String(
@@ -301,7 +303,8 @@ function listActiveMailboxes() {
       mailboxId: String(row[columnIndex.MailboxID]).trim(),
       name: String(row[columnIndex.Name]).trim(),
       description: String(row[columnIndex.Description]).trim(),
-      location: String(row[columnIndex.Location]).trim()
+      location: String(row[columnIndex.Location]).trim(),
+      unitName: getUnitName_(unitMap, row[columnIndex.UnitID])
     }))
     .filter(mailbox => mailbox.mailboxId !== "");
 }
