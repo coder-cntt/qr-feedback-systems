@@ -18,7 +18,7 @@
 - Xem các hòm thư đang hoạt động.
 - Gửi ý kiến đóng góp qua biểu mẫu hoặc đường dẫn từ mã QR.
 - Nhận mã `FeedbackID` để tra cứu tiến độ.
-- Xem góp ý công khai theo từng hòm thư, kèm địa điểm. Tên đơn vị phụ trách mặc định ẩn, ADMIN có thể bật trong Cài đặt.
+- Xem góp ý công khai theo từng hòm thư, kèm địa điểm. Tên đơn vị phụ trách mặc định hiện, ADMIN có thể ẩn trong Cài đặt.
 - Tra cứu trạng thái xử lý bằng `FeedbackID`, dạng `SD330-BOX0001-000001-K7QM4XTP`. Tiền tố đổi được trong Cài đặt, mã đã cấp vẫn dùng được. Tám ký tự cuối là ngẫu nhiên để người khác không đoán được mã.
 - Xem được nội dung và phản hồi khi góp ý đã `RESOLVED` hoặc `REJECTED`, kể cả khi không công khai. Khi đang xử lý, chỉ hiển thị mã, hòm thư, trạng thái và thời gian.
 - Mã cũ không có đuôi ngẫu nhiên vẫn tra cứu được trạng thái, nhưng chỉ hiển thị nội dung và phản hồi khi góp ý đã `RESOLVED` và được công khai.

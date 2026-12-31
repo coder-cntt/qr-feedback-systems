@@ -503,14 +503,24 @@ describe("cài đặt", () => {
   const save = (changes: object = {}) =>
     call("updateSettings", { ...settings, ...changes, actorUserId: "admin" });
 
-  it("mặc định ẩn đơn vị, bật thì mới hiện", async () => {
+  it("mặc định hiện đơn vị, tắt thì ẩn ở mọi trang công khai", async () => {
     const unitNames = async () =>
       (await listActiveMailboxes()).map((item) => item.unitName);
+    const formUnitName = async () =>
+      (
+        (await call("getMailboxById", { mailboxId: "BOX0001" })).mailbox as {
+          unitName: string;
+        }
+      ).unitName;
 
-    expect(await unitNames()).toEqual(["", "", ""]);
-    expect(await save()).toMatchObject({ success: true });
-    expect(getRevalidated()).toEqual(["settings", "mailboxes"]);
     expect(await unitNames()).toEqual(["Đơn vị A", "Đơn vị B", ""]);
+    expect(await formUnitName()).toBe("Đơn vị A");
+    expect(await save({ showUnitPublic: false })).toMatchObject({
+      success: true,
+    });
+    expect(getRevalidated()).toEqual(["settings", "mailboxes"]);
+    expect(await unitNames()).toEqual(["", "", ""]);
+    expect(await formUnitName()).toBe("");
     expect(await send()).toMatch(/^GY-/);
   });
 
