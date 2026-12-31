@@ -126,6 +126,11 @@ function isFeedbackPublic_(status, isPublic) {
 }
 
 
+// Phiên bản của file này. Xem tại /api/health để biết đã triển khai bản nào.
+const CODE_VERSION = "1.2.0";
+
+const CODE_PREFIX_PATTERN = /^[A-Z0-9]{2,10}$/;
+
 // Bỏ các ký tự dễ nhầm: 0, 1, I, L, O.
 const SECRET_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 const SECRET_LENGTH = 8;
@@ -160,15 +165,19 @@ function createFeedbackSecret_() {
 
 
 /**
- * Tách mã SD330-[MailboxID]-[Số thứ tự](-[Đuôi ngẫu nhiên]).
+ * Tách mã [Tiền tố]-[MailboxID]-[Số thứ tự](-[Đuôi ngẫu nhiên]).
+ * Tiền tố đổi được trong Cài đặt nên chấp nhận mọi tiền tố đã từng dùng.
  * Mã cũ không có đuôi nên có thể đoán được: hasSecret = false.
  * Trả null nếu mã không thuộc hòm thư này.
  */
 function parseFeedbackId_(feedbackId, mailboxId) {
-  const prefix = "SD330-" + mailboxId + "-";
   const id = String(feedbackId || "").trim();
+  const codePrefix = id.split("-")[0];
+  const prefix = codePrefix + "-" + mailboxId + "-";
 
-  if (!id.startsWith(prefix)) return null;
+  if (!CODE_PREFIX_PATTERN.test(codePrefix) || !id.startsWith(prefix)) {
+    return null;
+  }
 
   const match = id.substring(prefix.length).match(
     new RegExp("^(\\d+)(-[" + SECRET_ALPHABET + "]{" + SECRET_LENGTH + "})?$")
@@ -289,7 +298,8 @@ function listActiveMailboxes() {
     columnIndex[header] = index;
   });
 
-  const unitMap = getUnitMap_();
+  // Rỗng khi ADMIN chọn ẩn tên đơn vị với người chưa đăng nhập.
+  const unitMap = getSettings_().showUnitPublic ? getUnitMap_() : null;
 
   return values.slice(1)
     .filter(row => {
@@ -304,7 +314,9 @@ function listActiveMailboxes() {
       name: String(row[columnIndex.Name]).trim(),
       description: String(row[columnIndex.Description]).trim(),
       location: String(row[columnIndex.Location]).trim(),
-      unitName: getUnitName_(unitMap, row[columnIndex.UnitID])
+      unitName: unitMap
+        ? getUnitName_(unitMap, row[columnIndex.UnitID])
+        : ""
     }))
     .filter(mailbox => mailbox.mailboxId !== "");
 }
@@ -487,6 +499,7 @@ function listAdminMailboxes(input) {
       unitId: actor.unitId,
       unitName: getUnitName_(unitMap, actor.unitId)
     },
+    logoPath: getSettings_().logoPath,
     total: items.length,
     items: items
   };
@@ -790,6 +803,9 @@ function updateMailbox(input) {
       );
     }
 
+    // Tên và địa điểm hòm thư hiện trong danh sách công khai.
+    invalidatePublicFeedbackCache_();
+
     return {
       success: true,
       message: routedCount > 0
@@ -849,6 +865,7 @@ function createFeedback(input) {
   const senderUnit = String(input.senderUnit || "").trim().slice(0, 100);
 
   // 2. Kiểm tra hộp thư
+  const codePrefix = getSettings_().codePrefix;
   const mailboxResult = getMailboxById(mailboxId);
 
   if (!mailboxResult || !mailboxResult.success || !mailboxResult.mailbox) {
@@ -979,9 +996,10 @@ function createFeedback(input) {
       throw new Error("Số thứ tự ý kiến đã vượt giới hạn.");
     }
 
-    // Tạo mã theo quy tắc SD330-[MailboxID]-[Sequence]-[Đuôi ngẫu nhiên]
+    // Tạo mã theo quy tắc [Tiền tố]-[MailboxID]-[Sequence]-[Đuôi ngẫu nhiên]
     feedbackId =
-      "SD330-" +
+      codePrefix +
+      "-" +
       mailboxId +
       "-" +
       String(nextSequence).padStart(6, "0") +
@@ -1234,8 +1252,10 @@ function addResponse(input) {
     }
 
     // Chỉ ADMIN hoặc đơn vị được phân công mới được phản hồi.
+    const operator = requireActiveFeedbackOperator_(actorUserId);
+
     requireFeedbackProcessor_(
-      requireActiveFeedbackOperator_(actorUserId),
+      operator,
       feedbackData[feedbackRowIndex][
         feedbackHeaders.indexOf("AssignedUnitID")
       ],
@@ -1273,6 +1293,29 @@ function addResponse(input) {
     if (missingHeaders.length > 0) {
       throw new Error(
         "Thiếu cột trong Responses: " + missingHeaders.join(", ")
+      );
+    }
+
+    // Phản hồi mới của STAFF, hoặc có cụm từ cần che, phải được duyệt lại.
+    // Ẩn góp ý trước khi ghi để phản hồi không kịp hiện ra ngoài.
+    const isPublicIndex = feedbackHeaders.indexOf("IsPublic");
+    const needsReview =
+      isTrue_(feedbackData[feedbackRowIndex][isPublicIndex]) && (
+        input.hasSensitiveTerms === true || (
+          operator.role !== "ADMIN" &&
+          getSettings_().requirePublishApproval
+        )
+      );
+
+    if (needsReview) {
+      feedbackSheet
+        .getRange(feedbackRowIndex + 1, isPublicIndex + 1)
+        .setValue(false);
+
+      savePublicReview_(
+        feedbackId,
+        [{ type: "STATE", content: "PENDING" }],
+        actorUserId
       );
     }
 
@@ -1320,9 +1363,14 @@ function addResponse(input) {
       .setValue(now)
       .setNumberFormat("dd/MM/yyyy HH:mm:ss");
 
+    invalidatePublicFeedbackCache_();
+
     return {
       success: true,
-      message: "Gửi phản hồi thành công.",
+      message: needsReview
+        ? "Đã gửi phản hồi. Góp ý tạm ẩn khỏi trang công khai cho đến khi phản hồi mới được duyệt."
+        : "Gửi phản hồi thành công.",
+      needsReview: needsReview,
       responseId: responseData.ResponseID,
       feedbackId: feedbackId,
       createdAt: now.toISOString(),
@@ -1496,6 +1544,9 @@ function getFeedbackById(feedbackId) {
     };
   }
 
+  // Chỉ người có mã đầy đủ mới đọc được nguyên văn.
+  const review = hasSecret ? null : getPublicReview_();
+
   // 4. Đọc phản hồi tương ứng
   const responseData = responseSheet.getDataRange().getValues();
 
@@ -1539,9 +1590,10 @@ function getFeedbackById(feedbackId) {
           responseId: String(
             row[responseIndex.ResponseID] || ""
           ),
-          content: String(
-            row[responseIndex.Content] || ""
-          ),
+          content:
+            (review && review.responses[
+              String(row[responseIndex.ResponseID] || "").trim()
+            ]) || String(row[responseIndex.Content] || ""),
           createdAt: toISOStringOrNull(
             row[responseIndex.CreatedAt]
           )
@@ -1566,9 +1618,9 @@ function getFeedbackById(feedbackId) {
       isPublic: isPublic,
       hasSecret: hasSecret,
       canViewContent: true,
-      content: String(
-        feedbackRow[feedbackIndex.Content] || ""
-      ),
+      content:
+        (review && review.contents[foundFeedbackId]) ||
+        String(feedbackRow[feedbackIndex.Content] || ""),
       status: String(
         feedbackRow[feedbackIndex.Status] || ""
       ),
@@ -1767,69 +1819,58 @@ function hmacSha256Hex_(message, secret) {
 }
 
 /**
- * Giới hạn số lần tra cứu FeedbackID theo IP.
- * Tối đa 10 lượt trong mỗi cửa sổ 10 phút.
+ * Đếm lượt trong mỗi 10 phút theo thiết bị và theo mạng. Cả đơn vị có thể
+ * dùng chung một mạng nên giới hạn theo mạng rộng hơn.
+ *
+ * Hai khóa đã được băm ở Next.js, Apps Script không nhận địa chỉ IP.
  */
-function consumeFeedbackLookupRateLimit(input) {
-  if (!input || typeof input !== "object") {
-    throw new Error("Dữ liệu rate limit không hợp lệ.");
-  }
-
-  const clientKey = String(input.clientKey || "").trim();
-
-  if (!/^[a-f0-9]{64}$/i.test(clientKey)) {
-    throw new Error("Client key không hợp lệ.");
-  }
-
-  const LIMIT = 10;
+function consumeRateLimit_(prefix, input, limits) {
   const WINDOW_MS = 10 * 60 * 1000;
-
   const now = Date.now();
   const windowStart = Math.floor(now / WINDOW_MS) * WINDOW_MS;
-  const windowEnd = windowStart + WINDOW_MS;
-
-  const remainingSeconds = Math.max(
+  const secondsRemaining = Math.max(
     1,
-    Math.ceil((windowEnd - now) / 1000)
+    Math.ceil((windowStart + WINDOW_MS - now) / 1000)
   );
 
   const cache = CacheService.getScriptCache();
   const lock = LockService.getScriptLock();
 
-  const cacheKey =
-    "feedback_lookup_rate_" + windowStart + "_" + clientKey;
-
-  if (!lock.tryLock(5000)) {
-    throw new Error("Không thể kiểm tra giới hạn tra cứu.");
-  }
-
   try {
-    const currentCount = Number(cache.get(cacheKey) || 0);
+    lock.waitLock(10000);
 
-    if (currentCount >= LIMIT) {
-      return {
-        success: true,
-        allowed: false,
-        retryAfterSeconds: remainingSeconds
-      };
+    for (const scope of ["device", "network"]) {
+      const key = String((input && input[scope + "Key"]) || "");
+
+      if (!/^[a-f0-9]{64}$/.test(key)) {
+        throw new Error("Invalid rate limit key: " + scope);
+      }
+
+      const cacheKey = [prefix, scope, windowStart, key].join("_");
+      const count = Number(cache.get(cacheKey) || 0);
+
+      if (count >= limits[scope]) {
+        return {
+          success: true,
+          allowed: false,
+          retryAfterSeconds: secondsRemaining
+        };
+      }
+
+      cache.put(cacheKey, String(count + 1), secondsRemaining + 5);
     }
 
-    const nextCount = currentCount + 1;
-
-    cache.put(
-      cacheKey,
-      String(nextCount),
-      remainingSeconds + 5
-    );
-
-    return {
-      success: true,
-      allowed: true,
-      remaining: LIMIT - nextCount
-    };
+    return { success: true, allowed: true };
   } finally {
-    lock.releaseLock();
+    if (lock.hasLock()) {
+      lock.releaseLock();
+    }
   }
+}
+
+
+function consumeFeedbackLookupRateLimit(input) {
+  return consumeRateLimit_("feedback_lookup_rate", input, { device: 10, network: 60 });
 }
 
 /**
@@ -1853,74 +1894,8 @@ function constantTimeEquals_(a, b) {
   return difference === 0;
 }
 
-/**
- * Giới hạn số lần gửi góp ý theo IP.
- * Tối đa 5 lần trong một cửa sổ 10 phút.
- *
- * clientKey là SHA-256 của IP, được tạo ở Next.js.
- */
 function consumeFeedbackRateLimit(input) {
-  if (
-    !input ||
-    typeof input !== "object" ||
-    Array.isArray(input) ||
-    typeof input.clientKey !== "string" ||
-    !/^[a-f0-9]{64}$/i.test(input.clientKey)
-  ) {
-    throw new Error("Invalid feedback rate limit input.");
-  }
-
-  const LIMIT = 5;
-  const WINDOW_MS = 10 * 60 * 1000;
-
-  const now = Date.now();
-  const windowStart = Math.floor(now / WINDOW_MS) * WINDOW_MS;
-  const secondsRemaining = Math.max(
-    1,
-    Math.ceil((windowStart + WINDOW_MS - now) / 1000)
-  );
-
-  const cache = CacheService.getScriptCache();
-  const lock = LockService.getScriptLock();
-
-  const cacheKey =
-    "feedback_rate_" +
-    windowStart +
-    "_" +
-    input.clientKey.toLowerCase();
-
-  let locked = false;
-
-  try {
-    lock.waitLock(10000);
-    locked = true;
-
-    const currentCount = Number(cache.get(cacheKey) || 0);
-
-    if (currentCount >= LIMIT) {
-      return {
-        success: true,
-        allowed: false,
-        retryAfterSeconds: secondsRemaining
-      };
-    }
-
-    cache.put(
-      cacheKey,
-      String(currentCount + 1),
-      secondsRemaining + 5
-    );
-
-    return {
-      success: true,
-      allowed: true,
-      remaining: LIMIT - currentCount - 1
-    };
-  } finally {
-    if (locked) {
-      lock.releaseLock();
-    }
-  }
+  return consumeRateLimit_("feedback_rate", input, { device: 5, network: 60 });
 }
 
 /**
@@ -1935,7 +1910,7 @@ function handleApiAction_(payload) {
       return {
         success: true,
         message: "API connection successful.",
-        version: CONFIG.VERSION
+        version: CODE_VERSION
       };
 
     case "listActiveMailboxes":
@@ -1990,7 +1965,18 @@ function handleApiAction_(payload) {
       return updateFeedbackStatus(data);
 
     case "updateFeedbackVisibility":
+    // Tên mới để bản Code.gs cũ báo lỗi thay vì công khai nguyên văn.
+    case "reviewFeedbackVisibility":
       return updateFeedbackVisibility(data);
+
+    case "getPublicSettings":
+      return { success: true, settings: getSettings_() };
+
+    case "getAdminSettings":
+      return getAdminSettings(data);
+
+    case "updateSettings":
+      return updateSettings(data);
     
     case "listUnits":
       return listUnits(data);
@@ -2426,6 +2412,14 @@ function getPublicResolvedFeedbacksUncached_(input) {
     };
   });
 
+  // Người ngoài chỉ thấy, và chỉ tìm được, trên bản đã duyệt.
+  const review = getPublicReview_();
+
+  function publicContent(feedback) {
+    return review.contents[String(feedback.FeedbackID || "").trim()] ||
+      String(feedback.Content || "");
+  }
+
   const responseMap = {};
 
   responses.forEach(response => {
@@ -2439,7 +2433,9 @@ function getPublicResolvedFeedbacksUncached_(input) {
 
     responseMap[feedbackId].push({
       responseId: String(response.ResponseID || ""),
-      content: String(response.Content || ""),
+      content:
+        review.responses[String(response.ResponseID || "").trim()] ||
+        String(response.Content || ""),
       createdAt: isoDate(response.CreatedAt)
     });
   });
@@ -2503,7 +2499,7 @@ function getPublicResolvedFeedbacksUncached_(input) {
 
     if (keyword) {
       const mailboxName = mailboxMap[currentMailboxId]?.name || "";
-      const content = String(feedback.Content || "");
+      const content = publicContent(feedback);
 
       const searchable = (
         mailboxName + " " + content
@@ -2553,7 +2549,7 @@ function getPublicResolvedFeedbacksUncached_(input) {
       return {
         mailboxName: mailbox.name || "Hòm thư góp ý",
         location: mailbox.location || "",
-        content: String(feedback.Content || ""),
+        content: publicContent(feedback),
 
         // Thời điểm gửi góp ý.
         createdAt: isoDate(feedback.CreatedAt),
@@ -2795,12 +2791,13 @@ function listAdminFeedbacks(input) {
   // hoặc một UnitID cụ thể.
   const unitFilter = String(input.unitId || "").trim().toUpperCase();
 
-  // Lọc nhanh: OVERDUE, PENDING, ADMIN_REVIEW, ESCALATED.
+  // Lọc nhanh: OVERDUE, PENDING, ADMIN_REVIEW, ESCALATED, APPROVAL.
   const viewFilter = String(input.view || "").trim().toUpperCase();
 
   if (
     viewFilter &&
-    !["OVERDUE", "PENDING", "ADMIN_REVIEW", "ESCALATED"].includes(viewFilter)
+    !["OVERDUE", "PENDING", "ADMIN_REVIEW", "ESCALATED", "APPROVAL"]
+      .includes(viewFilter)
   ) {
     throw apiError_("INVALID_INPUT", "Bộ lọc không hợp lệ.");
   }
@@ -2915,6 +2912,7 @@ function listAdminFeedbacks(input) {
   });
 
   const unitMap = getUnitMap_();
+  const review = getPublicReview_();
 
   // Thống kê toàn bộ góp ý, không phụ thuộc bộ lọc.
   const stats = {
@@ -2934,17 +2932,26 @@ function listAdminFeedbacks(input) {
     OVERDUE: 0,
     PENDING: 0,
     ADMIN_REVIEW: 0,
-    ESCALATED: 0
+    ESCALATED: 0,
+    // Chờ duyệt công khai.
+    APPROVAL: 0
   };
 
   const isAdmin = actor.role === "ADMIN";
 
   function matchesView(feedback, view) {
+    const isMine = actor.unitId !== "" &&
+      String(feedback.AssignedUnitID || "").trim() === actor.unitId;
+
+    // Góp ý chờ duyệt thường đã giải quyết xong.
+    if (view === "APPROVAL") {
+      return getVisibility_(feedback, review) === "PENDING" &&
+        (isAdmin || isMine);
+    }
+
     if (!isOpenStatus_(feedback.Status)) return false;
 
     const state = getEscalationState_(feedback.EscalationState);
-    const isMine = actor.unitId !== "" &&
-      String(feedback.AssignedUnitID || "").trim() === actor.unitId;
 
     switch (view) {
       case "OVERDUE":
@@ -2978,7 +2985,7 @@ function listAdminFeedbacks(input) {
       stats[status]++;
     }
 
-    ["PENDING", "ADMIN_REVIEW", "ESCALATED"].forEach(view => {
+    ["PENDING", "ADMIN_REVIEW", "ESCALATED", "APPROVAL"].forEach(view => {
       if (matchesView(feedback, view)) stats[view]++;
     });
 
@@ -3072,8 +3079,12 @@ function listAdminFeedbacks(input) {
   const totalPages = Math.ceil(total / pageSize);
   const start = (page - 1) * pageSize;
 
-  const items = filtered
-    .slice(start, start + pageSize)
+  const pageRows = filtered.slice(start, start + pageSize);
+
+  // Chỉ đọc phản hồi khi trang này có góp ý chờ duyệt.
+  const pendingResponses = getPendingResponses_(pageRows, review);
+
+  const items = pageRows
     .map(feedback => {
       const mailboxId = String(feedback.MailboxID || "").trim();
       const mailbox = mailboxMap[mailboxId] || {};
@@ -3096,9 +3107,17 @@ function listAdminFeedbacks(input) {
         ),
         content: String(feedback.Content || ""),
         status: String(feedback.Status || "").toUpperCase(),
-        isPublic:
-          feedback.IsPublic === true ||
-          String(feedback.IsPublic).toUpperCase() === "TRUE",
+        isPublic: isTrue_(feedback.IsPublic),
+        visibility: getVisibility_(feedback, review),
+        // Next.js dùng để gắn nhãn "Cần đọc kỹ", không gửi về trình duyệt.
+        publicTexts: getVisibility_(feedback, review) === "PRIVATE"
+          ? []
+          : [
+              review.contents[String(feedback.FeedbackID || "").trim()] ||
+                String(feedback.Content || "")
+            ].concat(
+              pendingResponses[String(feedback.FeedbackID || "").trim()] || []
+            ),
         createdAt: toIso(feedback.CreatedAt),
         updatedAt: toIso(feedback.UpdatedAt),
         respondedAt: toIso(feedback.RespondedAt)
@@ -3754,6 +3773,8 @@ function getAdminFeedbackDetail(input) {
     }
   });
 
+  const review = getPublicReview_();
+
   // 4. Lấy danh sách phản hồi.
   const feedbackResponses = responses
     .filter(item =>
@@ -3773,6 +3794,9 @@ function getAdminFeedbackDetail(input) {
         adminId: adminId,
         adminName: admin.fullName || "Người quản trị",
         content: String(item.Content || ""),
+        // null: bản công khai giống nguyên văn.
+        publicContent:
+          review.responses[String(item.ResponseID || "").trim()] || null,
         createdAt: toIso(item.CreatedAt)
       };
     });
@@ -3862,6 +3886,9 @@ function getAdminFeedbackDetail(input) {
         assignedUnitId,
         escalationState
       ),
+      canPublish:
+        actor.role === "ADMIN" ||
+        !getSettings_().requirePublishApproval,
       canAssign: actor.role === "ADMIN",
       canEscalate:
         isOpen &&
@@ -3872,10 +3899,10 @@ function getAdminFeedbackDetail(input) {
       canRespondEscalation:
         isOpen && isMyUnit && escalationState === "PENDING",
       content: String(feedback.Content || ""),
+      publicContent: review.contents[feedbackId] || null,
       status: String(feedback.Status || "").toUpperCase(),
-      isPublic:
-        feedback.IsPublic === true ||
-        String(feedback.IsPublic).toUpperCase() === "TRUE",
+      isPublic: isTrue_(feedback.IsPublic),
+      visibility: getVisibility_(feedback, review),
       createdAt: toIso(feedback.CreatedAt),
       updatedAt: toIso(feedback.UpdatedAt),
       respondedAt: toIso(feedback.RespondedAt)
@@ -3896,41 +3923,22 @@ function getAdminFeedbackDetail(input) {
 }
 
 
+/**
+ * Công khai, đề nghị công khai hoặc thu hồi một góp ý.
+ *
+ * Người có quyền duyệt phải gửi kèm bản công khai của góp ý và của mọi
+ * phản hồi. STAFF chỉ tạo được đề nghị khi hệ thống bật duyệt.
+ */
 function updateFeedbackVisibility(input) {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    return {
-      success: false,
-      errorCode: "INVALID_INPUT",
-      message: "Dữ liệu cập nhật không hợp lệ."
-    };
-  }
-
   const feedbackId = String(input.feedbackId || "").trim();
-  const actorUserId = String(input.actorUserId || "").trim();
   const isPublic = input.isPublic;
 
   if (!feedbackId || feedbackId.length > 100) {
-    return {
-      success: false,
-      errorCode: "INVALID_INPUT",
-      message: "Mã góp ý không hợp lệ."
-    };
+    throw apiError_("INVALID_INPUT", "Mã góp ý không hợp lệ.");
   }
 
   if (typeof isPublic !== "boolean") {
-    return {
-      success: false,
-      errorCode: "INVALID_INPUT",
-      message: "Trạng thái công khai không hợp lệ."
-    };
-  }
-
-  if (!actorUserId) {
-    return {
-      success: false,
-      errorCode: "UNAUTHORIZED",
-      message: "Thiếu thông tin người thực hiện."
-    };
+    throw apiError_("INVALID_INPUT", "Trạng thái công khai không hợp lệ.");
   }
 
   const lock = LockService.getScriptLock();
@@ -3938,115 +3946,95 @@ function updateFeedbackVisibility(input) {
   try {
     lock.waitLock(10000);
 
-    // Chỉ ADMIN và STAFF đang hoạt động mới được thực hiện.
-    let actor;
-
-    try {
-      actor = requireActiveFeedbackOperator_(actorUserId);
-    } catch (error) {
-      return {
-        success: false,
-        errorCode: "FORBIDDEN",
-        message: "Tài khoản không có quyền thay đổi trạng thái công khai."
-      };
-    }
-
-    const sheet = SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName(CONFIG.SHEETS.FEEDBACKS);
-
-    if (!sheet) {
-      throw new Error("Không tìm thấy Sheet Feedbacks.");
-    }
-
-    const lastRow = sheet.getLastRow();
-    const lastColumn = sheet.getLastColumn();
-
-    if (lastRow < 2 || lastColumn < 1) {
-      return {
-        success: false,
-        errorCode: "NOT_FOUND",
-        message: "Không tìm thấy góp ý."
-      };
-    }
-
-    const values = sheet
-      .getRange(1, 1, lastRow, lastColumn)
-      .getValues();
-
-    const headers = values[0].map(value => String(value).trim());
-
-    const feedbackIdIndex = headers.indexOf("FeedbackID");
-    const isPublicIndex = headers.indexOf("IsPublic");
-    const updatedAtIndex = headers.indexOf("UpdatedAt");
-
-    if (feedbackIdIndex === -1 || isPublicIndex === -1) {
-      throw new Error("Sheet Feedbacks thiếu cột FeedbackID hoặc IsPublic.");
-    }
-
-    const rowIndex = values.findIndex((row, index) =>
-      index > 0 &&
-      String(row[feedbackIdIndex] || "").trim() === feedbackId
+    const actor = requireActiveFeedbackOperator_(input.actorUserId);
+    const table = readTable_(CONFIG.SHEETS.FEEDBACKS, [
+      "FeedbackID",
+      "Content",
+      "IsPublic",
+      "UpdatedAt",
+      "AssignedUnitID",
+      "EscalationState"
+    ]);
+    const rowIndex = table.rows.findIndex(row =>
+      String(row[table.indexes.FeedbackID] || "").trim() === feedbackId
     );
 
     if (rowIndex === -1) {
-      return {
-        success: false,
-        errorCode: "NOT_FOUND",
-        message: "Không tìm thấy góp ý."
-      };
+      throw apiError_("NOT_FOUND", "Không tìm thấy góp ý.");
     }
+
+    const feedback = {};
+
+    table.headers.forEach((header, index) => {
+      feedback[header] = table.rows[rowIndex][index];
+    });
 
     // Chỉ ADMIN hoặc đơn vị được phân công mới được thay đổi.
     requireFeedbackProcessor_(
       actor,
-      values[rowIndex][headers.indexOf("AssignedUnitID")],
-      values[rowIndex][headers.indexOf("EscalationState")]
+      feedback.AssignedUnitID,
+      feedback.EscalationState
     );
 
-    const rowNumber = rowIndex + 1;
-    const currentValue =
-      values[rowIndex][isPublicIndex] === true ||
-      String(values[rowIndex][isPublicIndex]).trim().toUpperCase() === "TRUE";
+    const review = getPublicReview_();
+    const current = getVisibility_(feedback, review);
+    const canPublish =
+      actor.role === "ADMIN" || !getSettings_().requirePublishApproval;
 
-    if (currentValue === isPublic) {
-      return {
-        success: true,
-        feedbackId: feedbackId,
-        isPublic: isPublic,
-        changed: false,
-        message: isPublic
-          ? "Góp ý đã được công khai."
-          : "Góp ý hiện đang ở chế độ riêng tư."
-      };
+    let visibility = "PRIVATE";
+
+    if (isPublic) {
+      visibility = canPublish || current === "PUBLIC" ? "PUBLIC" : "PENDING";
     }
 
-    sheet
-      .getRange(rowNumber, isPublicIndex + 1)
-      .setValue(isPublic);
+    const changed = visibility !== current;
+    const records = isPublic && canPublish
+      ? getPublicVersionRecords_(feedbackId, feedback, input, review)
+      : [];
 
-    const now = new Date();
+    if (changed) {
+      records.push({ type: "STATE", content: visibility });
+    }
 
-    if (updatedAtIndex !== -1) {
-      sheet
-        .getRange(rowNumber, updatedAtIndex + 1)
-        .setValue(now)
-        .setNumberFormat("dd/MM/yyyy HH:mm:ss");
+    // Ghi bản đã duyệt trước, rồi mới cho hiện ra ngoài.
+    if (records.length > 0) {
+      const saved = savePublicReview_(feedbackId, records, actor.userId);
+
+      // Không có nơi lưu thì chỉ cho công khai nguyên văn hoặc thu hồi.
+      if (
+        !saved &&
+        (visibility === "PENDING" || records.some(item => item.required))
+      ) {
+        throwReviewSetupRequired_();
+      }
+    }
+
+    if (isTrue_(feedback.IsPublic) !== (visibility === "PUBLIC")) {
+      updateRecord_(table, rowIndex, { IsPublic: visibility === "PUBLIC" });
+    }
+
+    if (changed) {
+      updateRecord_(table, rowIndex, { UpdatedAt: new Date() });
     }
 
     invalidatePublicFeedbackCache_();
 
-    return {
-      success: true,
-      feedbackId: feedbackId,
-      isPublic: isPublic,
-      changed: true,
-      updatedAt: now.toISOString(),
-      message: isPublic
-        ? "Đã công khai góp ý."
+    const messages = {
+      PUBLIC: changed ? "Đã công khai góp ý." : "Đã cập nhật bản công khai.",
+      PENDING: "Đã gửi ADMIN duyệt. Góp ý chưa hiện trên trang công khai.",
+      PRIVATE: current === "PENDING"
+        ? "Đã hủy đề nghị công khai."
         : "Đã chuyển góp ý về chế độ riêng tư."
     };
 
+    return {
+      success: true,
+      feedbackId: feedbackId,
+      isPublic: visibility === "PUBLIC",
+      visibility: visibility,
+      changed: changed,
+      message: messages[visibility]
+    };
   } finally {
     if (lock.hasLock()) {
       lock.releaseLock();
@@ -4107,7 +4095,12 @@ function getMailboxById(mailboxId) {
             .toUpperCase(),
           // Đơn vị ngừng hoạt động không nhận góp ý mới.
           unitId: unit && unit.status === "ACTIVE" ? unitId : "",
-          unitName: unit && unit.status === "ACTIVE" ? unit.name : ""
+          unitName:
+            unit &&
+            unit.status === "ACTIVE" &&
+            getSettings_().showUnitPublic
+              ? unit.name
+              : ""
         }
       };
     }
@@ -5637,4 +5630,372 @@ function respondEscalation(input) {
       lock.releaseLock();
     }
   }
+}
+
+
+/* =========================================================
+ * CÀI ĐẶT
+ *
+ * Lưu trong Script Properties, không dùng Google Sheets.
+ * ========================================================= */
+
+const SETTINGS_KEY = "APP_SETTINGS";
+
+const DEFAULT_SETTINGS = {
+  orgName: "SƯ ĐOÀN 330",
+  logoPath: "/branding/logo-su-doan-330.png",
+  operatorName: "Tổ CNTT - Phòng Tham mưu",
+  supportName: "Tổ CNTT",
+  codePrefix: "SD330",
+  // Hiện tên đơn vị phụ trách cho người chưa đăng nhập.
+  showUnitPublic: true,
+  // STAFF muốn công khai góp ý thì phải được ADMIN duyệt.
+  requirePublishApproval: true
+};
+
+
+function getSettings_() {
+  const stored = PropertiesService
+    .getScriptProperties()
+    .getProperty(SETTINGS_KEY);
+
+  try {
+    return Object.assign({}, DEFAULT_SETTINGS, JSON.parse(stored || "{}"));
+  } catch (error) {
+    console.error("Invalid " + SETTINGS_KEY + ":", error);
+
+    return Object.assign({}, DEFAULT_SETTINGS);
+  }
+}
+
+
+function getAdminSettings(input) {
+  requireActiveAdmin_(input.actorUserId);
+
+  return { success: true, settings: getSettings_() };
+}
+
+
+function updateSettings(input) {
+  requireActiveAdmin_(input.actorUserId);
+
+  const text = value => String(value || "").trim();
+  const settings = {
+    orgName: text(input.orgName),
+    logoPath: text(input.logoPath),
+    operatorName: text(input.operatorName),
+    supportName: text(input.supportName),
+    codePrefix: text(input.codePrefix).toUpperCase(),
+    showUnitPublic: input.showUnitPublic,
+    requirePublishApproval: input.requirePublishApproval
+  };
+
+  if (!settings.orgName || settings.orgName.length > 100) {
+    throw apiError_("INVALID_INPUT", "Tên hiển thị phải có 1-100 ký tự.");
+  }
+
+  if (settings.operatorName.length > 200 || settings.supportName.length > 200) {
+    throw apiError_(
+      "INVALID_INPUT",
+      "Đơn vị vận hành và hỗ trợ kỹ thuật không được vượt quá 200 ký tự."
+    );
+  }
+
+  // Chỉ dùng ảnh có sẵn trong public/branding, không tải ảnh từ nơi khác.
+  if (
+    settings.logoPath &&
+    !/^\/branding\/[\w.-]{1,100}$/.test(settings.logoPath)
+  ) {
+    throw apiError_(
+      "INVALID_INPUT",
+      "Logo phải là đường dẫn dạng /branding/ten-file.png hoặc để trống."
+    );
+  }
+
+  if (!CODE_PREFIX_PATTERN.test(settings.codePrefix)) {
+    throw apiError_(
+      "INVALID_INPUT",
+      "Tiền tố mã gồm 2-10 chữ cái không dấu hoặc chữ số."
+    );
+  }
+
+  if (
+    typeof settings.showUnitPublic !== "boolean" ||
+    typeof settings.requirePublishApproval !== "boolean"
+  ) {
+    throw apiError_("INVALID_INPUT", "Cài đặt không hợp lệ.");
+  }
+
+  PropertiesService
+    .getScriptProperties()
+    .setProperty(SETTINGS_KEY, JSON.stringify(settings));
+
+  return { success: true, message: "Đã lưu cài đặt." };
+}
+
+
+/* =========================================================
+ * DUYỆT CÔNG KHAI
+ *
+ * Sheet PublicReview tách riêng, không đổi cấu trúc các sheet cũ. Mỗi dòng:
+ *   STATE    PENDING, PUBLIC hoặc PRIVATE, kèm người và lúc quyết định
+ *   CONTENT  bản công khai của góp ý; rỗng là dùng nguyên văn
+ *   RESPONSE bản công khai của một phản hồi (ItemID = ResponseID)
+ *
+ * Cột IsPublic của Feedbacks vẫn quyết định góp ý có hiện ra ngoài hay không.
+ * ========================================================= */
+
+const PUBLIC_REVIEW_SHEET = "PublicReview";
+
+const PUBLIC_REVIEW_HEADERS = [
+  "FeedbackID",
+  "Type",
+  "ItemID",
+  "Content",
+  "UpdatedBy",
+  "UpdatedAt"
+];
+
+
+/**
+ * Chạy một lần trong trình soạn thảo Apps Script.
+ * Chỉ thêm sheet PublicReview, không đụng tới các sheet khác.
+ */
+function setupPublicReview() {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+
+  if (spreadsheet.getSheetByName(PUBLIC_REVIEW_SHEET)) {
+    console.log("Sheet " + PUBLIC_REVIEW_SHEET + " đã có, không thay đổi gì.");
+    return;
+  }
+
+  const sheet = spreadsheet.insertSheet(PUBLIC_REVIEW_SHEET);
+
+  sheet
+    .getRange(1, 1, 1, PUBLIC_REVIEW_HEADERS.length)
+    .setValues([PUBLIC_REVIEW_HEADERS]);
+
+  console.log("Đã tạo sheet " + PUBLIC_REVIEW_SHEET + ".");
+}
+
+
+function throwReviewSetupRequired_() {
+  throw apiError_(
+    "SETUP_REQUIRED",
+    "Chưa có sheet " + PUBLIC_REVIEW_SHEET + " để lưu việc duyệt công khai. " +
+    "ADMIN hãy chạy hàm setupPublicReview trong Apps Script."
+  );
+}
+
+
+function isTrue_(value) {
+  return value === true ||
+    String(value).trim().toUpperCase() === "TRUE";
+}
+
+
+/**
+ * Trả về rỗng nếu chưa có sheet PublicReview: mọi góp ý dùng nguyên văn.
+ */
+function getPublicReview_() {
+  const review = { states: {}, contents: {}, responses: {} };
+  const sheet = SpreadsheetApp
+    .getActiveSpreadsheet()
+    .getSheetByName(PUBLIC_REVIEW_SHEET);
+
+  if (!sheet || sheet.getLastRow() < 2) return review;
+
+  const table = readTable_(PUBLIC_REVIEW_SHEET, PUBLIC_REVIEW_HEADERS);
+
+  table.rows.forEach(row => {
+    const text = header => String(row[table.indexes[header]] || "").trim();
+    const feedbackId = text("FeedbackID");
+
+    switch (text("Type")) {
+      case "STATE":
+        review.states[feedbackId] = text("Content");
+        break;
+
+      case "CONTENT":
+        review.contents[feedbackId] = text("Content");
+        break;
+
+      case "RESPONSE":
+        review.responses[text("ItemID")] = text("Content");
+        break;
+    }
+  });
+
+  return review;
+}
+
+
+/**
+ * Cập nhật hoặc thêm các dòng của một góp ý. Gọi khi đang giữ khóa.
+ * Trả false nếu chưa có sheet PublicReview.
+ */
+function savePublicReview_(feedbackId, records, actorUserId) {
+  const sheet = SpreadsheetApp
+    .getActiveSpreadsheet()
+    .getSheetByName(PUBLIC_REVIEW_SHEET);
+
+  if (!sheet) return false;
+
+  const table = readTable_(PUBLIC_REVIEW_SHEET, PUBLIC_REVIEW_HEADERS);
+  const now = new Date();
+  let nextRow = sheet.getLastRow() + 1;
+
+  records.forEach(record => {
+    const itemId = record.itemId || "";
+    const index = table.rows.findIndex(row =>
+      String(row[table.indexes.FeedbackID] || "").trim() === feedbackId &&
+      String(row[table.indexes.Type] || "").trim() === record.type &&
+      String(row[table.indexes.ItemID] || "").trim() === itemId
+    );
+    const values = {
+      FeedbackID: feedbackId,
+      Type: record.type,
+      ItemID: itemId,
+      Content: safeSheetText(record.content),
+      UpdatedBy: actorUserId,
+      UpdatedAt: now
+    };
+    const rowNumber = index === -1 ? nextRow++ : index + 2;
+
+    sheet
+      .getRange(rowNumber, 1, 1, table.headers.length)
+      .setValues([table.headers.map(header => values[header] ?? "")]);
+
+    sheet
+      .getRange(rowNumber, table.indexes.UpdatedAt + 1)
+      .setNumberFormat("dd/MM/yyyy HH:mm:ss");
+  });
+
+  return true;
+}
+
+
+/**
+ * PUBLIC: đang công khai. PENDING: đơn vị đề nghị, chờ duyệt.
+ */
+function getVisibility_(feedback, review) {
+  if (isTrue_(feedback.IsPublic)) return "PUBLIC";
+
+  return review.states[String(feedback.FeedbackID || "").trim()] === "PENDING"
+    ? "PENDING"
+    : "PRIVATE";
+}
+
+
+function readResponses_() {
+  const table = readTable_(
+    CONFIG.SHEETS.RESPONSES,
+    ["ResponseID", "FeedbackID", "Content"]
+  );
+
+  return table.rows.map(row => ({
+    responseId: String(row[table.indexes.ResponseID] || "").trim(),
+    feedbackId: String(row[table.indexes.FeedbackID] || "").trim(),
+    content: String(row[table.indexes.Content] || "")
+  }));
+}
+
+
+/**
+ * Bản công khai của các phản hồi, chỉ cho góp ý đang chờ duyệt.
+ */
+function getPendingResponses_(feedbacks, review) {
+  const pending = {};
+
+  feedbacks.forEach(feedback => {
+    if (getVisibility_(feedback, review) === "PENDING") {
+      pending[String(feedback.FeedbackID || "").trim()] = [];
+    }
+  });
+
+  if (Object.keys(pending).length === 0) return pending;
+
+  readResponses_().forEach(item => {
+    if (pending[item.feedbackId]) {
+      pending[item.feedbackId].push(
+        review.responses[item.responseId] || item.content
+      );
+    }
+  });
+
+  return pending;
+}
+
+
+/**
+ * Kiểm tra bản công khai do người duyệt gửi lên. Phải có đủ mọi phản hồi,
+ * để không công khai nhầm phản hồi vừa được thêm trong lúc đang duyệt.
+ */
+function getPublicVersionRecords_(feedbackId, feedback, input, review) {
+  function readText(value, label) {
+    const text = String(value || "").trim();
+
+    if (!text || text.length > 5000) {
+      throw apiError_("INVALID_INPUT", label + " phải có 1-5000 ký tự.");
+    }
+
+    return text;
+  }
+
+  const reviewed = {};
+
+  (Array.isArray(input.publicResponses) ? input.publicResponses : [])
+    .forEach(item => {
+      reviewed[String((item && item.responseId) || "")] =
+        readText(item && item.content, "Phản hồi công khai");
+    });
+
+  const responses = readResponses_()
+    .filter(item => item.feedbackId === feedbackId);
+
+  if (
+    responses.length !== Object.keys(reviewed).length ||
+    responses.some(item => !reviewed[item.responseId])
+  ) {
+    throw apiError_(
+      "CONFLICT",
+      "Góp ý vừa có phản hồi mới. Hãy đóng bản xem trước và duyệt lại."
+    );
+  }
+
+  const records = [];
+
+  function add(type, itemId, original, value, stored) {
+    const content = value === original.trim() ? "" : value;
+
+    if (content !== (stored || "")) {
+      records.push({
+        type: type,
+        itemId: itemId,
+        content: content,
+        // Bản đã sửa bắt buộc phải lưu được mới cho công khai.
+        required: content !== ""
+      });
+    }
+  }
+
+  add(
+    "CONTENT",
+    "",
+    String(feedback.Content || ""),
+    readText(input.publicContent, "Nội dung công khai"),
+    review.contents[feedbackId]
+  );
+
+  responses.forEach(item => {
+    add(
+      "RESPONSE",
+      item.responseId,
+      item.content,
+      reviewed[item.responseId],
+      review.responses[item.responseId]
+    );
+  });
+
+  return records;
 }

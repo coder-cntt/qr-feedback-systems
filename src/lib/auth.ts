@@ -1,6 +1,6 @@
-
+import { cache } from "react";
 import { cookies } from "next/headers";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
 
 import {
   createSessionToken,
@@ -12,7 +12,7 @@ import {
 
 const SESSION_COOKIE_NAME = "qr_feedback_session";
 
-type AppsScriptAuthResponse = {
+type AuthRecordResponse = {
   success: boolean;
   errorCode?: string;
   message?: string;
@@ -25,13 +25,6 @@ type AppsScriptAuthResponse = {
     status: string;
     sessionVersion: number;
   };
-};
-
-type AppsScriptSessionStatusResponse = {
-  success: boolean;
-  active: boolean;
-  sessionVersion?: number;
-  message?: string;
 };
 
 /**
@@ -53,7 +46,7 @@ export async function authenticateCredentials(
     return null;
   }
 
-  const result = await callAppsScript<AppsScriptAuthResponse>(
+  const result = await callBackend<AuthRecordResponse>(
     "getUserAuthRecord",
     {
       username: normalizedUsername,
@@ -117,56 +110,57 @@ export async function createAuthSession(
 }
 
 /**
- * Lấy thông tin người dùng từ session hiện tại.
- * Đồng thời kiểm tra trạng thái tài khoản và sessionVersion
- * trực tiếp từ Google Apps Script.
+ * Người dùng ghi trong cookie. Chỉ mới kiểm tra chữ ký và thời hạn nên chỉ
+ * dùng để chọn giao diện; API luôn kiểm tra lại bằng getCurrentUser().
+ */
+export const getSessionUser = cache(async (): Promise<SessionUser | null> => {
+  const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+
+  return (token && verifySessionToken(token)?.user) || null;
+});
+
+/**
+ * Người dùng của phiên hiện tại, sau khi Apps Script xác nhận tài khoản còn
+ * hoạt động và phiên chưa bị hủy. Ném lỗi khi không xác minh được, để mất kết
+ * nối không bị hiểu nhầm là đã đăng xuất.
  */
 export async function getCurrentUser(): Promise<SessionUser | null> {
-  const cookieStore = await cookies();
+  const user = await getSessionUser();
 
-  const token = cookieStore.get(
-    SESSION_COOKIE_NAME
-  )?.value;
+  if (!user) return null;
 
-  if (!token) {
-    return null;
+  const status = await callBackend<{
+    active?: boolean;
+    sessionVersion?: number;
+    errorCode?: string;
+  }>("getUserSessionStatus", { userId: user.userId });
+
+  if (status.errorCode) {
+    throw new Error(`Unable to verify session: ${status.errorCode}`);
   }
 
-  const session = verifySessionToken(token);
+  return status.active === true && status.sessionVersion === user.sessionVersion
+    ? user
+    : null;
+}
 
-  if (!session) {
-    return null;
-  }
+/**
+ * Đọc dữ liệu cùng lúc với việc xác minh phiên để không phải chờ hai lượt
+ * gọi Apps Script. Phiên không hợp lệ thì bỏ kết quả. Không dùng để ghi.
+ */
+export async function readAsUser<T>(
+  read: (actorUserId: string) => Promise<T>
+): Promise<{ user: SessionUser; result: T } | null> {
+  const session = await getSessionUser();
 
-  const user = session.user;
+  if (!session) return null;
 
-  try {
-    const status = await callAppsScript<{
-      success: boolean;
-      active: boolean;
-      sessionVersion?: number;
-    }>("getUserSessionStatus", {
-      userId: user.userId,
-    });
+  const [user, result] = await Promise.all([
+    getCurrentUser(),
+    read(session.userId),
+  ]);
 
-    if (
-      status.success !== true ||
-      status.active !== true ||
-      !Number.isSafeInteger(status.sessionVersion) ||
-      status.sessionVersion !== user.sessionVersion
-    ) {
-      return null;
-    }
-
-    return user;
-  } catch (error) {
-    console.error(
-      "Không thể xác minh trạng thái session:",
-      error
-    );
-
-    return null;
-  }
+  return user && { user, result };
 }
 
 /**

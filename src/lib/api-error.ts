@@ -1,6 +1,6 @@
 /**
- * Chuyển errorCode của Apps Script thành HTTP status.
- * fallback dùng khi Apps Script không trả errorCode.
+ * Chuyển errorCode của lớp xử lý dữ liệu thành HTTP status.
+ * fallback dùng khi kết quả không trả errorCode.
  */
 const STATUS_BY_ERROR_CODE: Record<string, number> = {
   INVALID_INPUT: 400,

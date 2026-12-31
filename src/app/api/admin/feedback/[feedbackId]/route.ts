@@ -2,9 +2,10 @@
 import { connection, NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 
-import { getCurrentUser } from "@/lib/auth";
+import { readAsUser } from "@/lib/auth";
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
+import type { Visibility } from "@/lib/visibility";
 
 type FeedbackDetail = {
   feedbackId: string;
@@ -23,6 +24,10 @@ type FeedbackDetail = {
   content: string;
   status: string;
   isPublic: boolean;
+  // Bản Code.gs cũ không trả ba trường này.
+  visibility?: Visibility;
+  publicContent?: string | null;
+  canPublish?: boolean;
   createdAt: string | null;
   updatedAt: string | null;
   respondedAt: string | null;
@@ -34,6 +39,7 @@ type FeedbackResponseItem = {
   adminId: string;
   adminName: string;
   content: string;
+  publicContent?: string | null;
   createdAt: string | null;
 };
 
@@ -87,31 +93,7 @@ export async function GET(
   await connection();
 
   try {
-    // 1. Xác thực phiên đăng nhập.
-    const user = await getCurrentUser();
-
-    if (!user) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Vui lòng đăng nhập để tiếp tục.",
-        },
-        { status: 401 }
-      );
-    }
-
-    // 2. Kiểm tra quyền ADMIN hoặc STAFF.
-    if (!["ADMIN", "STAFF"].includes(user.role)) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Bạn không có quyền truy cập.",
-        },
-        { status: 403 }
-      );
-    }
-
-    // 3. Lấy feedbackId từ URL.
+    // 1. Lấy feedbackId từ URL.
     const { feedbackId } = await context.params;
     const normalizedFeedbackId = feedbackId.trim();
 
@@ -128,17 +110,27 @@ export async function GET(
       );
     }
 
-    // 4. Gọi Apps Script.
-    const result =
-      await callAppsScript<AdminFeedbackDetailResult>(
-        "getAdminFeedbackDetail",
-        {
-          feedbackId: normalizedFeedbackId,
-          actorUserId: user.userId,
-        }
-      );
+    // 2. Đọc dữ liệu và kiểm tra phiên đăng nhập.
+    const read = await readAsUser((actorUserId) =>
+      callBackend<AdminFeedbackDetailResult>("getAdminFeedbackDetail", {
+        feedbackId: normalizedFeedbackId,
+        actorUserId,
+      })
+    );
 
-    // 5. Xử lý lỗi từ Apps Script.
+    if (!read) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: "Vui lòng đăng nhập để tiếp tục.",
+        },
+        { status: 401 }
+      );
+    }
+
+    const { result } = read;
+
+    // 3. Xử lý lỗi.
     if (!result.success) {
       const status =
         getErrorStatus(result.errorCode, 502);
@@ -154,7 +146,7 @@ export async function GET(
       );
     }
 
-    // 6. Kiểm tra góp ý có tồn tại không.
+    // 4. Kiểm tra góp ý có tồn tại không.
     if (!result.feedback) {
       return NextResponse.json(
         {
@@ -165,7 +157,23 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(result);
+    const { feedback } = result;
+
+    return NextResponse.json({
+      ...result,
+      feedback: {
+        ...feedback,
+        visibility:
+          feedback.visibility ?? (feedback.isPublic ? "PUBLIC" : "PRIVATE"),
+        publicContent: feedback.publicContent ?? null,
+        // null: phải cập nhật Code.gs mới công khai được.
+        canPublish: feedback.canPublish ?? null,
+      },
+      responses: result.responses?.map((item) => ({
+        ...item,
+        publicContent: item.publicContent ?? null,
+      })),
+    });
   } catch (error) {
     unstable_rethrow(error);
 

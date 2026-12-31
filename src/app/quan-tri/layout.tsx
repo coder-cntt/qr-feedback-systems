@@ -4,7 +4,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import AdminNavigation from "@/components/admin-navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 import LogoutButton from "@/components/logout-button";
 import PendingFeedbackNotice from "@/components/pending-feedback-notice";
 
@@ -40,7 +40,7 @@ export default async function AdminLayout({
   // Chuyển việc kiểm tra session sang thời điểm có request thực tế.
   await connection();
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
 
   if (!user) {
     redirect("/dang-nhap");

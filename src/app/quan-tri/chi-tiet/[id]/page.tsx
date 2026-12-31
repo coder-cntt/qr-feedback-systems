@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import {
   getFeedbackStatusClass,
@@ -9,16 +9,17 @@ import {
 } from "@/lib/feedback-status";
 import { useParams, useSearchParams } from "next/navigation";
 import { useSnackbar } from "@/components/snackbar";
-import { FEEDBACK_UPDATED_EVENT } from "@/components/pending-feedback-notice";
 
 import AssignUnitForm from "@/components/assign-unit-form";
 import {
   EscalateForm,
   RespondEscalationForm,
 } from "@/components/escalation-forms";
+import PublishPanel from "@/components/publish-panel";
 import SubmitButton from "@/components/submit-button";
-import { useUnits } from "@/lib/admin-client";
+import { refreshData, useAdminData, useUnits } from "@/lib/admin-client";
 import { ESCALATION_LABELS, getDeadline } from "@/lib/deadline";
+import type { Visibility } from "@/lib/visibility";
 
 type Feedback = {
   feedbackId: string;
@@ -32,12 +33,16 @@ type Feedback = {
   ownerUnitName: string;
   escalationState: string;
   dueAt: string | null;
+  // null: Apps Script chưa chạy bản Code.gs mới.
+  canPublish: boolean | null;
   canAssign: boolean;
   canEscalate: boolean;
   canRespondEscalation: boolean;
   content: string;
+  // null: bản công khai giống nguyên văn.
+  publicContent: string | null;
   status: string;
-  isPublic: boolean;
+  visibility: Visibility;
   createdAt: string | null;
   updatedAt: string | null;
   respondedAt: string | null;
@@ -49,6 +54,7 @@ type FeedbackResponse = {
   adminId: string;
   adminName: string;
   content: string;
+  publicContent: string | null;
   createdAt: string | null;
 };
 
@@ -154,72 +160,30 @@ export default function FeedbackDetailPage() {
   const listQuery = useSearchParams().toString();
   const listHref = `/quan-tri/danh-sach${listQuery ? `?${listQuery}` : ""}`;
 
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
-  const [responses, setResponses] = useState<FeedbackResponse[]>([]);
-  const [history, setHistory] = useState<FeedbackHistory[]>([]);
-  const [sender, setSender] = useState<Sender | null>(null);
-
-  const [assignments, setAssignments] = useState<AssignmentHistory[]>([]);
+  const { data, loading, error } = useAdminData<DetailResult>(
+    `/api/admin/feedback/${encodeURIComponent(feedbackId)}`
+  );
+  const feedback = data?.feedback;
+  const responses = data?.responses ?? [];
+  const history = data?.history ?? [];
+  const assignments = data?.assignments ?? [];
+  const sender = data?.sender;
   const { units, error: unitsError } = useUnits();
 
-  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
   const { snackbar, showSnackbar } = useSnackbar();
 
   const [escalating, setEscalating] = useState(false);
   const [newResponse, setNewResponse] = useState("");
-  const [newStatus, setNewStatus] = useState("NEW");
-
-  const [visibilitySubmitting, setVisibilitySubmitting] = useState(false);
-  // Tải thông tin chi tiết góp ý.
-  const loadDetail = useCallback(async () => {
-    try {
-      setError("");
-
-      const response = await fetch(
-        `/api/admin/feedback/${encodeURIComponent(feedbackId)}`,
-        {
-          method: "GET",
-          cache: "no-store",
-        }
-      );
-
-      const result: DetailResult = await response.json();
-
-      if (!response.ok || !result.success || !result.feedback) {
-        throw new Error(
-          result.message || "Không thể tải chi tiết góp ý."
-        );
-      }
-
-      setFeedback(result.feedback);
-      setResponses(result.responses || []);
-      setHistory(result.history || []);
-      setAssignments(result.assignments || []);
-      setSender(result.sender || null);
-      setNewStatus(result.feedback.status);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Đã xảy ra lỗi khi tải dữ liệu."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [feedbackId]);
-
-  useEffect(() => {
-    void loadDetail();
-  }, [loadDetail]);
+  // null: chưa chọn, theo trạng thái hiện tại của góp ý.
+  const [selectedStatus, setNewStatus] = useState<string | null>(null);
+  const newStatus = selectedStatus ?? feedback?.status ?? "NEW";
 
   async function handleUnitChanged(message: string) {
-    await loadDetail();
+    await refreshData();
     setEscalating(false);
     showSnackbar(message);
-    window.dispatchEvent(new Event(FEEDBACK_UPDATED_EVENT));
   }
 
   // Cập nhật trạng thái và gửi phản hồi.
@@ -249,6 +213,7 @@ export default function FeedbackDetailPage() {
     const errors: string[] = [];
     let statusUpdated = false;
     let responseSent = false;
+    let needsReview = false;
 
     try {
       // 1. Cập nhật trạng thái nếu có thay đổi.
@@ -308,6 +273,7 @@ export default function FeedbackDetailPage() {
           }
 
           responseSent = true;
+          needsReview = result.needsReview === true;
           setNewResponse("");
         } catch (err) {
           errors.push(
@@ -318,10 +284,9 @@ export default function FeedbackDetailPage() {
         }
       }
 
-      window.dispatchEvent(new Event(FEEDBACK_UPDATED_EVENT));
-
       // Tải lại dữ liệu sau khi xử lý.
-      await loadDetail();
+      await refreshData();
+      setNewStatus(null);
 
       const statusMessage = statusUpdatedMessage(feedback.feedbackId, newStatus);
 
@@ -334,6 +299,10 @@ export default function FeedbackDetailPage() {
             : "";
 
         showSnackbar(done + errors.join(" "), "error");
+      } else if (needsReview) {
+        showSnackbar(
+          "Đã gửi phản hồi. Góp ý tạm ẩn khỏi trang công khai cho đến khi phản hồi mới được duyệt."
+        );
       } else if (statusUpdated) {
         showSnackbar(
           responseSent ? `${statusMessage} và gửi phản hồi.` : `${statusMessage}.`
@@ -354,56 +323,6 @@ export default function FeedbackDetailPage() {
     );
   }
 
-  async function handleToggleVisibility() {
-    if (!feedback || visibilitySubmitting) return;
-
-    setVisibilitySubmitting(true);
-
-    try {
-      const response = await fetch(
-        `/api/admin/feedback/${encodeURIComponent(feedbackId)}/visibility`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            isPublic: !feedback.isPublic,
-          }),
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Không thể thay đổi trạng thái công khai."
-        );
-      }
-
-      setFeedback((current) =>
-        current
-          ? { ...current, isPublic: result.isPublic }
-          : current
-      );
-
-      showSnackbar(
-        result.isPublic
-          ? `Đã công khai góp ý ${feedback.feedbackId}.`
-          : `Đã chuyển góp ý ${feedback.feedbackId} về riêng tư.`
-      );
-    } catch (err) {
-      showSnackbar(
-        err instanceof Error
-          ? err.message
-          : "Đã xảy ra lỗi khi thay đổi trạng thái công khai.",
-        "error"
-      );
-    } finally {
-      setVisibilitySubmitting(false);
-    }
-  }
-
   if (!feedback) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-6">
@@ -422,7 +341,6 @@ export default function FeedbackDetailPage() {
   }
 
   const deadline = getDeadline(feedback.dueAt);
-
   return (
     <div className="space-y-6">
       {/* Tiêu đề */}
@@ -565,35 +483,12 @@ export default function FeedbackDetailPage() {
             </div>
           </div>
 
-          <div className="mt-6 flex flex-col gap-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="text-sm font-semibold text-slate-700">
-                Trạng thái công khai
-              </p>
-
-              <p className="mt-1 text-sm text-slate-600">
-                {feedback.isPublic
-                  ? "Góp ý và toàn bộ phản hồi đang được công khai."
-                  : "Góp ý đang ở chế độ riêng tư. Khi đã giải quyết hoặc từ chối, người gửi vẫn đọc được phản hồi bằng mã tra cứu mới (có đuôi ngẫu nhiên)."}
-              </p>
-            </div>
-
-            {feedback.canProcess && (
-            <SubmitButton
-              type="button"
-              onClick={handleToggleVisibility}
-              pending={visibilitySubmitting}
-              pendingText="Đang cập nhật..."
-              className={`min-h-11 w-full rounded-lg px-5 py-2.5 text-sm font-bold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${
-                feedback.isPublic
-                  ? "bg-amber-700 hover:bg-amber-800"
-                  : "bg-emerald-700 hover:bg-emerald-800"
-              }`}
-            >
-              {feedback.isPublic ? "Chuyển về riêng tư" : "Công khai góp ý"}
-            </SubmitButton>
-            )}
-          </div>
+          <PublishPanel
+            key={feedback.feedbackId}
+            feedback={feedback}
+            responses={responses}
+            onChanged={showSnackbar}
+          />
         </div>
       </section>
 

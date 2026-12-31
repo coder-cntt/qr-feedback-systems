@@ -3,7 +3,7 @@ import { connection, NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
 
 const ALLOWED_STATUSES = [
   "NEW",
@@ -124,8 +124,8 @@ export async function POST(request: Request) {
       );
     }
 
-    // 5. Gọi Google Apps Script
-    const result = await callAppsScript<UpdateStatusResult>(
+    // 5. Gọi Apps Script
+    const result = await callBackend<UpdateStatusResult>(
       "updateFeedbackStatus",
       {
         feedbackId,

@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import SubmitButton from "@/components/submit-button";
+import { clearData } from "@/lib/admin-client";
 
 export default function LogoutButton() {
   const router = useRouter();
@@ -32,6 +33,8 @@ export default function LogoutButton() {
       if (!response.ok || !result.success) {
         throw new Error(result.message || "Không thể đăng xuất.");
       }
+
+      await clearData();
 
       // Giữ trạng thái chờ cho tới khi chuyển trang xong.
       router.replace("/dang-nhap");

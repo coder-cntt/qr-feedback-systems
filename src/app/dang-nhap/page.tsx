@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { clearData } from "@/lib/admin-client";
 import { useRouter } from "next/navigation";
 import SubmitButton from "@/components/submit-button";
 
@@ -65,6 +66,8 @@ export default function LoginPage() {
       }
 
       // Giữ trạng thái chờ cho tới khi chuyển trang xong.
+      // Phiên trước có thể hết hạn mà chưa đăng xuất.
+      await clearData();
       router.replace("/quan-tri");
       router.refresh();
     } catch {

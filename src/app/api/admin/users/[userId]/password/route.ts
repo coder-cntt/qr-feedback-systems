@@ -10,7 +10,7 @@ import { unstable_rethrow } from "next/navigation";
 import { requireAdminUser } from "@/lib/auth";
 import { hashPassword } from "@/lib/security";
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
 
 type RouteContext = {
   params: Promise<{
@@ -18,7 +18,7 @@ type RouteContext = {
   }>;
 };
 
-type AppsScriptResponse = {
+type BackendResponse = {
   success: boolean;
   message?: string;
   errorCode?: string;
@@ -104,7 +104,7 @@ export async function POST(
     const passwordHash = await hashPassword(password);
 
     const result =
-      await callAppsScript<AppsScriptResponse>(
+      await callBackend<BackendResponse>(
         "resetUserPassword",
         {
           actorUserId: admin.userId,

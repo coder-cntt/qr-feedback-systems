@@ -2,9 +2,11 @@
 import { connection, NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 
-import { getCurrentUser } from "@/lib/auth";
+import { readAsUser } from "@/lib/auth";
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
+import { findSensitiveTerms } from "@/lib/sensitive-terms";
+import type { Visibility } from "@/lib/visibility";
 
 const FEEDBACK_STATUSES = [
   "NEW",
@@ -29,6 +31,8 @@ type AdminFeedbackItem = {
   content: string;
   status: FeedbackStatus;
   isPublic: boolean;
+  visibility?: Visibility;
+  publicTexts?: string[];
   createdAt: string | null;
   updatedAt: string | null;
   respondedAt: string | null;
@@ -83,25 +87,7 @@ export async function GET(request: Request) {
   await connection();
 
   try {
-    // 1. Kiểm tra session.
-    const user = await getCurrentUser();
-
-    if (!user) {
-      return jsonError(
-        "Vui lòng đăng nhập để tiếp tục.",
-        401
-      );
-    }
-
-    // 2. Chỉ ADMIN và STAFF được truy cập.
-    if (!["ADMIN", "STAFF"].includes(user.role)) {
-      return jsonError(
-        "Bạn không có quyền truy cập.",
-        403
-      );
-    }
-
-    // 3. Đọc và kiểm tra query parameters.
+    // 1. Đọc và kiểm tra query parameters.
     const searchParams = new URL(request.url).searchParams;
 
     const page = parsePositiveInteger(
@@ -159,10 +145,9 @@ export async function GET(request: Request) {
 
     const status = requestedStatus as FeedbackStatus | "";
 
-    // 4. Gọi đúng action lấy danh sách.
-    const result = await callAppsScript<AdminFeedbackResponse>(
-      "listAdminFeedbacks",
-      {
+    // 2. Lấy danh sách và kiểm tra phiên đăng nhập.
+    const read = await readAsUser((actorUserId) =>
+      callBackend<AdminFeedbackResponse>("listAdminFeedbacks", {
         page,
         pageSize,
         keyword,
@@ -170,9 +155,15 @@ export async function GET(request: Request) {
         status,
         unitId,
         view,
-        actorUserId: user.userId,
-      }
+        actorUserId,
+      })
     );
+
+    if (!read) {
+      return jsonError("Vui lòng đăng nhập để tiếp tục.", 401);
+    }
+
+    const { result } = read;
 
     if (!result.success) {
       const statusCode =
@@ -184,8 +175,15 @@ export async function GET(request: Request) {
       );
     }
 
-    // 5. Trả danh sách cho frontend.
-    return NextResponse.json(result);
+    // 3. Trả danh sách cho frontend.
+    return NextResponse.json({
+      ...result,
+      items: result.items?.map(({ publicTexts, ...item }) => ({
+        ...item,
+        visibility: item.visibility ?? (item.isPublic ? "PUBLIC" : "PRIVATE"),
+        needsCare: findSensitiveTerms(publicTexts ?? []).length > 0,
+      })),
+    });
 
   } catch (error) {
     unstable_rethrow(error);

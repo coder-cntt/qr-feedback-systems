@@ -5,7 +5,8 @@ import {
   createAuthSession,
 } from "@/lib/auth";
 
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
+import { getNetworkKey } from "@/lib/client-key";
 
 type LoginRateLimitResponse = {
   success: boolean;
@@ -85,22 +86,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Lấy IP từ header do hạ tầng hosting chuyển tiếp.
-    const forwardedFor =
-      request.headers.get("x-forwarded-for");
-
-    const ip =
-      request.headers.get("x-real-ip") ||
-      forwardedFor?.split(",")[0].trim() ||
-      "";
+    const networkKey = getNetworkKey(request);
 
     // Kiểm tra giới hạn đăng nhập.
     const rateLimit =
-      await callAppsScript<LoginRateLimitResponse>(
+      await callBackend<LoginRateLimitResponse>(
         "checkLoginRateLimit",
         {
           username,
-          ip,
+          ip: networkKey,
         }
       );
 
@@ -134,11 +128,11 @@ export async function POST(request: NextRequest) {
 
     if (!user) {
       // Ghi nhận lần đăng nhập thất bại.
-      await callAppsScript(
+      await callBackend(
         "recordLoginFailure",
         {
           username,
-          ip,
+          ip: networkKey,
         }
       );
 
@@ -152,7 +146,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Đăng nhập thành công: xóa bộ đếm sai theo username.
-    await callAppsScript(
+    await callBackend(
       "clearLoginFailures",
       {
         username,

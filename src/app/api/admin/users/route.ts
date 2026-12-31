@@ -10,7 +10,7 @@ import { unstable_rethrow } from "next/navigation";
 import { requireAdminUser } from "@/lib/auth";
 import { hashPassword } from "@/lib/security";
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
 
 type UserItem = {
   userId: string;
@@ -23,14 +23,14 @@ type UserItem = {
   createdAt: string | null;
 };
 
-type AppsScriptUsersResponse = {
+type UsersResponse = {
   success: boolean;
   message?: string;
   errorCode?: string;
   users?: UserItem[];
 };
 
-type AppsScriptCreateResponse = {
+type CreateUserResponse = {
   success: boolean;
   message?: string;
   errorCode?: string;
@@ -65,7 +65,7 @@ export async function GET() {
     const admin = await requireAdminUser();
 
     const result =
-      await callAppsScript<AppsScriptUsersResponse>(
+      await callBackend<UsersResponse>(
         "listUsers",
         {
           actorUserId: admin.userId,
@@ -208,11 +208,11 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Băm mật khẩu tại server, không gửi mật khẩu gốc đến Apps Script.
+    // Băm mật khẩu tại server, không lưu mật khẩu gốc.
     const passwordHash = await hashPassword(password);
 
     const result =
-      await callAppsScript<AppsScriptCreateResponse>(
+      await callBackend<CreateUserResponse>(
         "createStaff",
         {
           actorUserId: admin.userId,

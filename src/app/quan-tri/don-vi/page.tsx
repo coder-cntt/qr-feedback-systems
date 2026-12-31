@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 
 import AdminUnitsManager from "@/components/admin-units-manager";
-import { getCurrentUser } from "@/lib/auth";
+import { getSessionUser } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "Quản lý đơn vị",
@@ -14,7 +14,7 @@ export const instant = false;
 export default async function AdminUnitsPage() {
   await connection();
 
-  const user = await getCurrentUser();
+  const user = await getSessionUser();
 
   if (user?.role !== "ADMIN") {
     redirect("/quan-tri");

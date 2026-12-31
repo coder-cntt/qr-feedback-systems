@@ -6,6 +6,7 @@
 
 - **Frontend và API:** Next.js 16, React 19, TypeScript, Tailwind CSS.
 - **Backend và lưu trữ:** Google Apps Script và Google Sheets.
+- **Cache:** Next.js Cache Components ở máy chủ, SWR ở trình duyệt.
 - **Xác thực giữa máy chủ:** HMAC-SHA256, timestamp và nonce.
 - **Phiên quản trị:** Cookie HttpOnly, chữ ký HMAC và thời hạn 8 giờ.
 - **Triển khai:** Vercel hoặc nền tảng hỗ trợ Node.js.
@@ -18,8 +19,8 @@
 - Xem các hòm thư đang hoạt động.
 - Gửi ý kiến đóng góp qua biểu mẫu hoặc đường dẫn từ mã QR.
 - Nhận mã `FeedbackID` để tra cứu tiến độ.
-- Xem góp ý công khai theo từng hòm thư, kèm tên đơn vị phụ trách và địa điểm.
-- Tra cứu trạng thái xử lý bằng `FeedbackID`, dạng `SD330-BOX0001-000001-K7QM4XTP`. Tám ký tự cuối là ngẫu nhiên để người khác không đoán được mã.
+- Xem góp ý công khai theo từng hòm thư, kèm địa điểm. Tên đơn vị phụ trách mặc định hiện, ADMIN có thể ẩn trong Cài đặt.
+- Tra cứu trạng thái xử lý bằng `FeedbackID`, dạng `SD330-BOX0001-000001-K7QM4XTP`. Tiền tố đổi được trong Cài đặt, mã đã cấp vẫn dùng được. Tám ký tự cuối là ngẫu nhiên để người khác không đoán được mã.
 - Xem được nội dung và phản hồi khi góp ý đã `RESOLVED` hoặc `REJECTED`, kể cả khi không công khai. Khi đang xử lý, chỉ hiển thị mã, hòm thư, trạng thái và thời gian.
 - Mã cũ không có đuôi ngẫu nhiên vẫn tra cứu được trạng thái, nhưng chỉ hiển thị nội dung và phản hồi khi góp ý đã `RESOLVED` và được công khai.
 
@@ -36,7 +37,10 @@
 - Kiến nghị góp ý vượt thẩm quyền lên phòng ban cấp trên.
 - Theo dõi thời hạn xử lý và lịch sử chuyển xử lý.
 - Cập nhật trạng thái, phản hồi và quản lý việc công khai góp ý.
-- Quản lý đơn vị và tài khoản (chỉ ADMIN).
+- Quản lý đơn vị, tài khoản và cài đặt (chỉ ADMIN).
+- **Duyệt trước khi công khai:** STAFF chỉ đề nghị, ADMIN duyệt thì góp ý mới hiện. Phản hồi mới của STAFF trên góp ý đang công khai cũng phải duyệt lại. ADMIN có thể tắt bước này trong Cài đặt.
+- **Bản công khai riêng:** khi duyệt, hệ thống tự thay cụm từ giống phiên hiệu, vị trí, số điện thoại, email và mã tra cứu bằng `[đã ẩn]`. Người duyệt đọc, sửa thêm rồi mới xác nhận; nếu vẫn còn cụm từ như vậy thì phải tích xác nhận. Trang công khai chỉ hiện và chỉ tìm kiếm trên bản này. Cán bộ và người gửi có mã đầy đủ vẫn đọc được nguyên văn.
+- Bộ nhận diện (`src/lib/sensitive-terms.ts`) có thể bỏ sót, ví dụ tên người, quân số, vũ khí hoặc số viết bằng chữ, nên vẫn cần đọc kỹ.
 
 Trạng thái góp ý:
 
@@ -85,6 +89,17 @@ Người dùng / Nhân viên
 ```
 
 Next.js giữ các thông tin bí mật ở phía máy chủ, ký request trước khi gọi Apps Script. Apps Script xác minh chữ ký, thời gian và nonce trước khi xử lý action.
+
+### Cache
+
+| Dữ liệu | Ở máy chủ | Ở trình duyệt |
+|---|---|---|
+| Cài đặt | 1 giờ | Theo trang |
+| Hòm thư đang hoạt động, góp ý công khai | 5 phút | 60 giây |
+| Dữ liệu quản trị | Không cache | 30 giây, trong bộ nhớ của tab |
+| Tra cứu theo mã, phiên đăng nhập | Không cache | Không cache |
+
+Thay đổi qua ứng dụng thì cache liên quan bị xóa ngay. **Sửa tay trong Google Sheets thì trang công khai có thể hiện dữ liệu cũ tới 1 giờ**, nên hãy thu hồi góp ý công khai bằng nút trong trang quản trị.
 
 ## 4. Yêu cầu trước khi cài đặt
 
@@ -177,6 +192,7 @@ Tạo một Spreadsheet dành riêng cho hệ thống. Có thể tải file mẫ
 | `Users` | UserID, Username, PasswordHash, FullName, Role, Status, CreatedAt, UnitID |
 | `StatusHistory` | HistoryID, FeedbackID, OldStatus, NewStatus, ChangedBy, Note, CreatedAt |
 | `Units` | UnitID, Name, Description, Status, CreatedAt, Type |
+| `PublicReview` | FeedbackID, Type, ItemID, Content, UpdatedBy, UpdatedAt. Do `setupPublicReview` tạo |
 | `AssignmentHistory` | HistoryID, FeedbackID, FromUnitID, ToUnitID, ChangedBy, Note, CreatedAt, Action |
 
 Không đổi tên sheet hoặc cột nếu chưa cập nhật mã tương ứng.
@@ -224,10 +240,15 @@ Làm các bước này mỗi khi cập nhật từ bản cũ:
 1. Sao lưu Google Sheets.
 2. Chép **cả** `Config.gs` và `Code.gs` mới vào Apps Script.
 3. Chọn hàm `setupUnitAssignment` và bấm **Run**. Hàm thêm các sheet và cột còn thiếu, tạo sẵn các đơn vị trong `DEFAULT_UNITS`, đặt thời hạn 7 ngày cho góp ý đang mở. Dữ liệu cũ được giữ nguyên và có thể chạy lại nhiều lần.
-4. Cập nhật deployment Apps Script (**New version**), rồi deploy Next.js.
-5. ADMIN kiểm tra đơn vị tại `/quan-tri/don-vi`, gán đơn vị cho tài khoản STAFF tại `/quan-tri/tai-khoan` và gán hòm thư cho đơn vị tại `/quan-tri/hom-thu`.
+4. Chọn hàm `setupPublicReview` và bấm **Run**. Hàm chỉ thêm một sheet mới tên `PublicReview` để lưu việc duyệt và bản đã che, không đụng tới các sheet khác.
+5. Cập nhật deployment Apps Script (**New version**), rồi deploy Next.js. `/api/health` phải báo `appsScriptVersion` bằng `CODE_VERSION` trong `Code.gs`.
+6. ADMIN kiểm tra đơn vị tại `/quan-tri/don-vi`, gán đơn vị cho tài khoản STAFF tại `/quan-tri/tai-khoan` và gán hòm thư cho đơn vị tại `/quan-tri/hom-thu`.
 
 Cho đến khi được gán đơn vị, tài khoản STAFF chỉ xem được góp ý.
+
+Nếu Next.js mới chạy với `Code.gs` cũ: gửi, tra cứu và xử lý góp ý vẫn bình thường; công khai góp ý và trang Cài đặt tạm khóa cho đến khi cập nhật.
+
+Cài đặt của ADMIN lưu trong Script Properties (`APP_SETTINGS`), không nằm trong Google Sheets.
 
 ## 7. Tạo và quản lý tài khoản quản trị
 
@@ -266,6 +287,7 @@ Truy cập trang đăng nhập tại `/dang-nhap`. Khu vực quản trị nằm 
 | `/quan-tri/hom-thu` | Quản lý hòm thư, đơn vị phụ trách và mã QR |
 | `/quan-tri/don-vi` | Quản lý đơn vị và phòng ban (chỉ ADMIN) |
 | `/quan-tri/tai-khoan` | Quản lý tài khoản (chỉ ADMIN) |
+| `/quan-tri/cai-dat` | Tên, logo, tiền tố mã và quy tắc công khai (chỉ ADMIN) |
 | `/api/health` | Kiểm tra kết nối Next.js và Apps Script |
 
 Một số trang quản trị yêu cầu đăng nhập và quyền phù hợp.
@@ -277,9 +299,12 @@ Chạy các lệnh:
 ```bash
 npm run lint
 npm run build
+npm test
 ```
 
-Nếu cả hai lệnh hoàn tất thành công, có thể đưa mã nguồn lên GitHub và triển khai.
+`npm test` chạy `Code.gs` trên các sheet giả trong bộ nhớ, không kết nối tới Google.
+
+Nếu các lệnh hoàn tất thành công, có thể đưa mã nguồn lên GitHub và triển khai.
 
 ## 10. Triển khai lên Vercel
 
@@ -301,6 +326,7 @@ Khi thay đổi biến môi trường trên Vercel, cần redeploy để bản t
 ```text
 app-script/              # Mã Google Apps Script và file Sheets mẫu
 scripts/                 # Tạo PasswordHash cho ADMIN
+tests/                   # Kiểm thử Code.gs và bộ nhận diện cụm từ
 src/
 ├── app/
 │   ├── api/             # API routes của Next.js
@@ -311,9 +337,11 @@ src/
 ├── components/          # Thành phần giao diện
 └── lib/
     ├── admin-api.ts     # Khung xử lý API quản trị
-    ├── admin-client.ts  # Gọi API từ giao diện quản trị
+    ├── admin-client.ts  # Gọi API và cache ở trình duyệt
     ├── api-error.ts     # Đổi errorCode thành HTTP status
     ├── app-script.ts    # Gọi Apps Script qua HMAC
+    ├── backend.ts       # Gọi action và xóa cache liên quan
+    ├── public-data.ts   # Cache máy chủ cho dữ liệu công khai
     ├── auth.ts          # Xác thực và quản lý session
     └── security.ts      # Hash mật khẩu, ký và xác minh session
 ```
@@ -331,7 +359,7 @@ Khi có lỗi, Apps Script trả `success: false` kèm `errorCode` và `message`
 | `CONFLICT` | 409 | Trùng username, hòm thư ngừng hoạt động... |
 | `SYSTEM_ERROR` | 502 | Lỗi cấu hình hoặc nội bộ, như thiếu sheet, thiếu cột |
 | `BUSY` | 503 | Hệ thống đang bận |
-| `SETUP_REQUIRED` | 503 | Chưa chép `Config.gs` mới hoặc chưa chạy `setupUnitAssignment` |
+| `SETUP_REQUIRED` | 503 | Chưa chép `Config.gs` mới hoặc chưa chạy hàm cài đặt |
 
 Với `SYSTEM_ERROR`, người dùng chỉ thấy thông báo chung. Xem nguyên nhân chi tiết tại **Apps Script → Executions**.
 
@@ -344,6 +372,7 @@ Trong `Code.gs`, dùng `throw apiError_(errorCode, message)` cho lỗi cần bá
 - Không chia sẻ tài khoản ADMIN cho người không có trách nhiệm quản trị.
 - Sao lưu Google Sheets định kỳ.
 - Khi sửa action hoặc cấu trúc dữ liệu trong Apps Script, kiểm tra tính tương thích với các API Next.js trước khi deploy.
+- Giới hạn lượt gửi trong 10 phút: 5 lượt mỗi thiết bị, 60 lượt mỗi mạng. Khóa đếm đã được băm và không lưu cùng góp ý.
 - Chỉ công khai góp ý đã được giải quyết và được bật quyền công khai.
 - Kiểm tra `/api/health` sau mỗi lần thay đổi deployment Apps Script hoặc cấu hình môi trường.
 

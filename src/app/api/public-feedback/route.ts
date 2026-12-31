@@ -1,82 +1,28 @@
-
-import { NextResponse } from "next/server";
-import { callAppsScript } from "@/lib/app-script";
 import { unstable_rethrow } from "next/navigation";
-import { connection } from "next/server";
+import { connection, NextResponse } from "next/server";
 
-type PublicFeedbackResponse = {
-  success: boolean;
-  message?: string;
-  stats?: {
-    resolvedPublicCount: number;
-    mailboxCount: number;
-  };
-  pagination?: {
-    page: number;
-    pageSize: number;
-    total: number;
-    totalPages: number;
-  };
-  
-  items?: Array<{
-    mailboxName: string;
-    location: string;
-    content: string;
+import { getPublicFeedback } from "@/lib/public-data";
 
-    // Toàn bộ phản hồi của góp ý
-    responses: Array<{
-      responseId: string;
-      content: string;
-      createdAt: string | null;
-    }>;
+function readNumber(value: string | null, fallback: number, max: number) {
+  const number = Math.floor(Number(value));
 
-    // Giữ lại để tương thích dữ liệu cũ
-    responseContent?: string;
-
-    resolvedAt: string | null;
-  }>;
-};
+  return number >= 1 ? Math.min(number, max) : fallback;
+}
 
 export async function GET(request: Request) {
   await connection();
 
   try {
-    const searchParams = new URL(request.url).searchParams;
+    const params = new URL(request.url).searchParams;
 
-    const page = Math.max(
-      1,
-      Number(searchParams.get("page")) || 1
+    return NextResponse.json(
+      await getPublicFeedback({
+        page: readNumber(params.get("page"), 1, 100_000),
+        pageSize: readNumber(params.get("pageSize"), 9, 50),
+        mailboxId: (params.get("mailboxId") || "").trim().slice(0, 100),
+        keyword: (params.get("keyword") || "").trim().slice(0, 200),
+      })
     );
-
-    const pageSize = Math.min(
-      50,
-      Math.max(1, Number(searchParams.get("pageSize")) || 9)
-    );
-
-    const mailboxId = (searchParams.get("mailboxId") || "").trim();
-    const keyword = (searchParams.get("keyword") || "").trim();
-
-    const result = await callAppsScript<PublicFeedbackResponse>(
-      "listPublicResolvedFeedbacks",
-      {
-        page,
-        pageSize,
-        mailboxId,
-        keyword,
-      }
-    );
-
-    if (!result.success) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: result.message || "Không thể tải danh sách góp ý công khai. Vui lòng thử lại sau.",
-        },
-        { status: 502 }
-      );
-    }
-
-    return NextResponse.json(result);
   } catch (error) {
     unstable_rethrow(error);
 
@@ -85,7 +31,8 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         success: false,
-        message: "Không thể tải danh sách góp ý công khai. Vui lòng thử lại sau.",
+        message:
+          "Không thể tải danh sách góp ý công khai. Vui lòng thử lại sau.",
       },
       { status: 502 }
     );

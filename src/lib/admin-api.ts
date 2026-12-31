@@ -2,10 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
-import { getCurrentUser } from "@/lib/auth";
+import { callBackend } from "@/lib/backend";
+import { getCurrentUser, readAsUser } from "@/lib/auth";
 
-type AppsScriptResult = {
+type BackendResult = {
   success: boolean;
   errorCode?: string;
   message?: string;
@@ -53,7 +53,19 @@ export async function runAdminAction(
       return jsonError("Nguồn yêu cầu không hợp lệ.", 403);
     }
 
-    const user = await getCurrentUser();
+    let user;
+    let result: BackendResult | undefined;
+
+    if (isRead) {
+      const read = await readAsUser((actorUserId) =>
+        callBackend<BackendResult>(action, { ...getData?.({}), actorUserId })
+      );
+
+      user = read?.user;
+      result = read?.result;
+    } else {
+      user = await getCurrentUser();
+    }
 
     if (!user) {
       return jsonError("Vui lòng đăng nhập để tiếp tục.", 401);
@@ -77,7 +89,7 @@ export async function runAdminAction(
       }
     }
 
-    const result = await callAppsScript<AppsScriptResult>(action, {
+    result ??= await callBackend<BackendResult>(action, {
       ...getData?.(body as Record<string, unknown>),
       actorUserId: user.userId,
     });

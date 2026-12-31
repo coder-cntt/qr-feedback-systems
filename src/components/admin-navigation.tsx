@@ -23,6 +23,12 @@ const adminLinks = [
     icon: "♙",
     adminOnly: true,
   },
+  {
+    href: "/quan-tri/cai-dat",
+    label: "Cài đặt",
+    icon: "⚙",
+    adminOnly: true,
+  },
 ];
 
 export default function AdminNavigation({

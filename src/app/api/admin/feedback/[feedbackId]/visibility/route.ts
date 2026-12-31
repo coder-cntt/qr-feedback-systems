@@ -3,7 +3,8 @@ import { unstable_rethrow } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth";
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
+import { findSensitiveTerms } from "@/lib/sensitive-terms";
 
 type RouteContext = {
   params: Promise<{
@@ -17,6 +18,7 @@ type UpdateVisibilityResult = {
   message?: string;
   feedbackId?: string;
   isPublic?: boolean;
+  visibility?: string;
   changed?: boolean;
   updatedAt?: string;
 };
@@ -80,18 +82,39 @@ export async function PATCH(
       return jsonError("Dữ liệu cập nhật không hợp lệ.", 400);
     }
 
-    const isPublic = (body as Record<string, unknown>).isPublic;
+    const { isPublic, publicContent, publicResponses, confirmSensitive } =
+      body as Record<string, unknown>;
 
     if (typeof isPublic !== "boolean") {
       return jsonError("Trạng thái công khai không hợp lệ.", 400);
     }
 
+    // Người duyệt gửi bản công khai; STAFF chỉ đề nghị nên không gửi.
+    const terms = findSensitiveTerms(
+      [
+        publicContent,
+        ...(Array.isArray(publicResponses) ? publicResponses : []).map(
+          (item) => item?.content
+        ),
+      ].filter((value) => typeof value === "string")
+    );
+
+    if (isPublic && terms.length > 0 && confirmSensitive !== true) {
+      return jsonError(
+        `Bản công khai còn cụm từ cần xem lại: ${terms.join(", ")}. Hãy che đi hoặc xác nhận vẫn công khai.`,
+        400
+      );
+    }
+
     // actorUserId lấy từ session, không lấy từ client.
-    const result = await callAppsScript<UpdateVisibilityResult>(
-      "updateFeedbackVisibility",
+    const result = await callBackend<UpdateVisibilityResult>(
+      // Bản Code.gs cũ không có tên mới nên không công khai nhầm nguyên văn.
+      isPublic ? "reviewFeedbackVisibility" : "updateFeedbackVisibility",
       {
         feedbackId: normalizedFeedbackId,
         isPublic,
+        publicContent,
+        publicResponses,
         actorUserId: user.userId,
       }
     );
@@ -111,6 +134,7 @@ export async function PATCH(
       message: result.message || "Cập nhật trạng thái công khai thành công.",
       feedbackId: result.feedbackId,
       isPublic: result.isPublic,
+      visibility: result.visibility,
       changed: result.changed,
       updatedAt: result.updatedAt,
     });
