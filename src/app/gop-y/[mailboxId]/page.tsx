@@ -16,6 +16,7 @@ type Mailbox = {
   description: string;
   location: string;
   status: string;
+  unitName?: string;
 };
 
 type MailboxResult = {
@@ -93,6 +94,12 @@ export default async function FeedbackPage({
               {mailbox.description && (
                 <p className="mt-1 break-words text-sm text-slate-600">
                   {mailbox.description}
+                </p>
+              )}
+
+              {mailbox.unitName && (
+                <p className="mt-2 break-words text-sm text-[#35451A]">
+                  Đơn vị tiếp nhận: <strong>{mailbox.unitName}</strong>
                 </p>
               )}
             </div>

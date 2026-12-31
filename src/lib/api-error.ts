@@ -10,6 +10,7 @@ const STATUS_BY_ERROR_CODE: Record<string, number> = {
   CONFLICT: 409,
   SYSTEM_ERROR: 502,
   BUSY: 503,
+  SETUP_REQUIRED: 503,
 };
 
 export function getErrorStatus(

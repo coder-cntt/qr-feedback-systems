@@ -7,6 +7,9 @@ export type Unit = {
   name: string;
   description: string;
   status: "ACTIVE" | "INACTIVE";
+  // UNIT: đơn vị cơ sở. DEPARTMENT: phòng ban cấp trên.
+  type: "UNIT" | "DEPARTMENT";
+  mailboxCount: number;
   staffCount: number;
   openCount: number;
   totalCount: number;

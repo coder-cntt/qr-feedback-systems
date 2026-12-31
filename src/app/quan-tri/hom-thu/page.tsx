@@ -6,6 +6,7 @@ import {
   getFeedbackStatusClass,
 } from "@/lib/feedback-status";
 import { useSnackbar } from "@/components/snackbar";
+import { useUnits } from "@/lib/admin-client";
 
 type MailboxStats = {
   total: number;
@@ -22,12 +23,17 @@ type Mailbox = {
   description: string;
   location: string;
   status: "ACTIVE" | "INACTIVE";
+  unitId: string;
+  unitName: string;
+  canEdit: boolean;
+  overdueCount: number;
   stats: MailboxStats;
 };
 
 type MailboxResult = {
   success: boolean;
   message?: string;
+  viewer?: { role: string; unitId: string; unitName: string };
   total?: number;
   items?: Mailbox[];
   mailbox?: Mailbox;
@@ -84,6 +90,16 @@ export default function MailboxManagementPage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
+  const [unitId, setUnitId] = useState("");
+  const [viewer, setViewer] = useState<MailboxResult["viewer"]>();
+  const { units, error: unitsError } = useUnits();
+
+  const isAdmin = viewer?.role === "ADMIN";
+  const activeUnits = units.filter((unit) => unit.status === "ACTIVE");
+  const staffCounts = new Map(
+    units.map((unit) => [unit.unitId, unit.staffCount])
+  );
+
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
 
   const loadMailboxes = useCallback(async () => {
@@ -105,6 +121,7 @@ export default function MailboxManagementPage() {
       }
 
       setMailboxes(result.items ?? []);
+      setViewer(result.viewer);
     } catch (err) {
       setError(
         err instanceof Error
@@ -124,6 +141,7 @@ export default function MailboxManagementPage() {
     setName("");
     setDescription("");
     setLocation("");
+    setUnitId("");
     setStatus("ACTIVE");
     setEditingMailboxId(null);
     setShowCreateForm(false);
@@ -135,6 +153,7 @@ export default function MailboxManagementPage() {
     setName("");
     setDescription("");
     setLocation("");
+    setUnitId("");
     setStatus("ACTIVE");
     setShowCreateForm(true);
   }
@@ -153,6 +172,44 @@ export default function MailboxManagementPage() {
     setDescription(mailbox.description || "");
     setLocation(mailbox.location || "");
     setStatus(mailbox.status);
+  }
+
+  /** ADMIN đổi đơn vị phụ trách ngay trên danh sách. */
+  async function handleChangeUnit(mailbox: Mailbox, nextUnitId: string) {
+    setSubmitting(true);
+
+    try {
+      const response = await fetch("/api/admin/mailboxes", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mailboxId: mailbox.mailboxId,
+          name: mailbox.name,
+          description: mailbox.description,
+          location: mailbox.location,
+          status: mailbox.status,
+          unitId: nextUnitId,
+        }),
+      });
+
+      const result: MailboxResult = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Không thể đổi đơn vị phụ trách.");
+      }
+
+      showSnackbar(result.message || "Đã đổi đơn vị phụ trách.");
+      await loadMailboxes();
+    } catch (err) {
+      showSnackbar(
+        err instanceof Error
+          ? err.message
+          : "Không thể đổi đơn vị phụ trách.",
+        "error"
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -181,7 +238,9 @@ export default function MailboxManagementPage() {
         body: JSON.stringify({
           ...(isEditing
             ? { mailboxId: editingMailboxId, status }
-            : {}),
+            : isAdmin
+              ? { unitId }
+              : {}),
           name: cleanName,
           description: cleanDescription,
           location: cleanLocation,
@@ -486,6 +545,38 @@ function handleDownloadQr(mailboxId: string) {
             />
           </div>
 
+          {!isEditing &&
+            (isAdmin ? (
+              <div>
+                <label
+                  htmlFor="mailboxUnit-new"
+                  className="mb-2 block text-sm font-medium text-slate-700"
+                >
+                  Đơn vị phụ trách
+                </label>
+
+                <select
+                  id="mailboxUnit-new"
+                  value={unitId}
+                  onChange={(event) => setUnitId(event.target.value)}
+                  disabled={submitting}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-primary sm:text-sm"
+                >
+                  <option value="">Chưa gán, góp ý về ADMIN</option>
+                  {activeUnits.map((unit) => (
+                    <option key={unit.unitId} value={unit.unitId}>
+                      {unit.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : (
+              <p className="text-sm text-slate-600">
+                Đơn vị phụ trách:{" "}
+                <strong>{viewer?.unitName || "chưa được gán"}</strong>
+              </p>
+            ))}
+
           {isEditing && (
             <div>
               <label
@@ -558,7 +649,9 @@ function handleDownloadQr(mailboxId: string) {
           </h2>
 
           <p className="mt-2 text-sm leading-6 text-slate-600">
-            Quản lý địa điểm tiếp nhận góp ý và mã QR tương ứng.
+            {isAdmin
+              ? "Gán mỗi hòm thư cho một đơn vị. Góp ý mới sẽ tự về đơn vị đó."
+              : "Bạn xem được mọi hòm thư và chỉnh sửa hòm thư của đơn vị mình."}
           </p>
         </div>
 
@@ -578,6 +671,15 @@ function handleDownloadQr(mailboxId: string) {
           className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
           {error}
+        </div>
+      )}
+
+      {unitsError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+        >
+          {unitsError}
         </div>
       )}
 
@@ -733,6 +835,73 @@ function handleDownloadQr(mailboxId: string) {
                       </p>
                     )}
 
+                    {/* Đơn vị phụ trách */}
+                    <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+                      <label
+                        htmlFor={`unit-${mailbox.mailboxId}`}
+                        className="shrink-0 text-sm font-semibold text-slate-700"
+                      >
+                        Đơn vị phụ trách:
+                      </label>
+
+                      {isAdmin ? (
+                        <select
+                          id={`unit-${mailbox.mailboxId}`}
+                          value={mailbox.unitId}
+                          onChange={(event) =>
+                            void handleChangeUnit(mailbox, event.target.value)
+                          }
+                          disabled={submitting}
+                          className={`min-h-11 w-full rounded-lg border px-3 py-2 text-base sm:max-w-xs sm:text-sm ${
+                            mailbox.unitId
+                              ? "border-slate-300 bg-white"
+                              : "border-orange-400 bg-orange-50"
+                          }`}
+                        >
+                          <option value="">Chưa có đơn vị</option>
+                          {mailbox.unitId &&
+                            !activeUnits.some(
+                              (unit) => unit.unitId === mailbox.unitId
+                            ) && (
+                              <option value={mailbox.unitId}>
+                                {mailbox.unitName}
+                              </option>
+                            )}
+                          {activeUnits.map((unit) => (
+                            <option key={unit.unitId} value={unit.unitId}>
+                              {unit.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span
+                          id={`unit-${mailbox.mailboxId}`}
+                          className="text-sm font-semibold text-[#35451A]"
+                        >
+                          {mailbox.unitName || "Chưa có đơn vị"}
+                        </span>
+                      )}
+
+                      {mailbox.overdueCount > 0 && (
+                        <span className="w-fit rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-700">
+                          {formatNumber(mailbox.overdueCount)} góp ý quá hạn
+                        </span>
+                      )}
+                    </div>
+
+                    {isAdmin && !mailbox.unitId && (
+                      <p className="mt-2 text-sm text-orange-800">
+                        Góp ý của hòm thư này đang về ADMIN.
+                      </p>
+                    )}
+
+                    {isAdmin && staffCounts.get(mailbox.unitId) === 0 && (
+                      <p className="mt-2 text-sm text-orange-800">
+                        {mailbox.unitName} chưa có tài khoản STAFF nên chưa ai
+                        xử lý góp ý.
+                      </p>
+                    )}
+
                     {/* Thống kê góp ý */}
                     <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
                       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -785,6 +954,7 @@ function handleDownloadQr(mailboxId: string) {
                         <span>Sao chép đường dẫn</span>
                       </button>
 
+                      {mailbox.canEdit && (
                       <button
                         type="button"
                         onClick={() => openEditForm(mailbox)}
@@ -797,6 +967,7 @@ function handleDownloadQr(mailboxId: string) {
                         <span aria-hidden="true">✎</span>
                         <span>{isEditing ? "Đóng chỉnh sửa" : "Chỉnh sửa"}</span>
                       </button>
+                      )}
 
                       <a
                         href={mailboxUrl}

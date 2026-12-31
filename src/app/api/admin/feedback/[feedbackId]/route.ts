@@ -3,6 +3,7 @@ import { connection, NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth";
+import { getErrorStatus } from "@/lib/api-error";
 import { callAppsScript } from "@/lib/app-script";
 
 type FeedbackDetail = {
@@ -13,7 +14,12 @@ type FeedbackDetail = {
   assignedUnitId: string;
   assignedUnitName: string;
   canProcess: boolean;
-  canUnassign: boolean;
+  ownerUnitName: string;
+  escalationState: string;
+  dueAt: string | null;
+  canAssign: boolean;
+  canEscalate: boolean;
+  canRespondEscalation: boolean;
   content: string;
   status: string;
   isPublic: boolean;
@@ -59,6 +65,7 @@ type AdminFeedbackDetailResult = {
   } | null;
   assignments?: Array<{
     historyId: string;
+    action: string;
     fromUnitName: string;
     toUnitName: string;
     changedByName: string;
@@ -134,11 +141,7 @@ export async function GET(
     // 5. Xử lý lỗi từ Apps Script.
     if (!result.success) {
       const status =
-        result.errorCode === "UNAUTHORIZED" ? 401 :
-        result.errorCode === "FORBIDDEN" ? 403 :
-        result.errorCode === "INVALID_INPUT" ? 400 :
-        result.errorCode === "NOT_FOUND" ? 404 :
-        502;
+        getErrorStatus(result.errorCode, 502);
 
       return NextResponse.json(
         {

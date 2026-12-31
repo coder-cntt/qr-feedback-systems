@@ -31,7 +31,9 @@
 - Đăng nhập bằng tài khoản được cấp.
 - Xem tổng quan và danh sách góp ý.
 - Quản lý hòm thư.
-- Phân công góp ý cho từng đơn vị giải quyết và theo dõi lịch sử phân công.
+- Gán hòm thư cho đơn vị; góp ý mới tự về đơn vị phụ trách.
+- Kiến nghị góp ý vượt thẩm quyền lên phòng ban cấp trên.
+- Theo dõi thời hạn xử lý và lịch sử chuyển xử lý.
 - Cập nhật trạng thái, phản hồi và quản lý việc công khai góp ý.
 - Quản lý đơn vị và tài khoản (chỉ ADMIN).
 
@@ -48,16 +50,22 @@ Người có quyền xử lý có thể chuyển góp ý giữa **bất kỳ** t
 
 Vai trò:
 - **ADMIN:** quản lý hệ thống, đơn vị, tài khoản, hòm thư; phân công và xử lý mọi góp ý.
-- **STAFF:** thuộc một đơn vị. Xem được mọi góp ý và quản lý hòm thư, nhưng chỉ xử lý góp ý đang phân công cho đơn vị mình.
+- **STAFF:** thuộc một đơn vị hoặc phòng ban. Xem được mọi góp ý và hòm thư, nhưng chỉ sửa của đơn vị mình.
 
-### Phân công theo đơn vị
+### Quy trình theo đơn vị
 
-1. Góp ý mới từ mọi hòm thư ở trạng thái **Chưa phân công**.
-2. ADMIN chọn đơn vị giải quyết ngay trong danh sách hoặc ở trang chi tiết.
-3. STAFF của đơn vị đó phản hồi, đổi trạng thái, bật/tắt công khai, hoặc chuyển sang đơn vị khác. Sau khi chuyển, đơn vị cũ chỉ còn quyền xem.
-4. Mỗi lần phân công được ghi vào sheet `AssignmentHistory`.
+1. ADMIN gán mỗi hòm thư cho một đơn vị tại `/quan-tri/hom-thu`. Góp ý mới tự về đơn vị đó; các góp ý chưa phân công của hòm thư cũng được chuyển theo.
+2. Đơn vị có **7 ngày** để xử lý: tự giải quyết, hoặc **kiến nghị cấp trên** (chọn phòng ban, bắt buộc ghi lý do).
+3. Phòng ban có **3 ngày** để **tiếp nhận** và trực tiếp giải quyết, hoặc **trả lại** đơn vị kèm ý kiến chỉ đạo. Sau khi tiếp nhận hoặc trả lại, thời hạn xử lý là 7 ngày.
+4. Từ lần kiến nghị thứ hai, ADMIN quyết định nơi xử lý.
 
-Hòm thư dùng chung cho các đơn vị, không gắn với một đơn vị cố định. Quyền được kiểm tra trong Apps Script, không chỉ ở giao diện.
+Lưu ý:
+
+- Hòm thư chưa có đơn vị thì góp ý do ADMIN xử lý.
+- Đổi đơn vị phụ trách chỉ áp dụng cho góp ý mới; góp ý đã phân công vẫn ở đơn vị cũ.
+- Lý do kiến nghị và ý kiến chỉ đạo là nội bộ, người gửi góp ý không xem được.
+- Góp ý quá hạn được tô đỏ và nhắc ở trang tổng quan; hệ thống chưa gửi email hay tin nhắn.
+- Quyền được kiểm tra trong Apps Script, không chỉ ở giao diện. Thời hạn được đặt bằng `UNIT_DEADLINE_DAYS` và `DEPARTMENT_DEADLINE_DAYS` trong `Code.gs`.
 
 ## 3. Kiến trúc tổng quan
 
@@ -162,13 +170,13 @@ Tạo một Spreadsheet dành riêng cho hệ thống. Có thể tải file mẫ
 
 | Sheet | Các cột |
 |---|---|
-| `Mailboxes` | MailboxID, Name, Description, Location, Status |
-| `Feedbacks` | FeedbackID, MailboxID, Content, Status, IsPublic, CreatedAt, UpdatedAt, RespondedAt, AssignedUnitID; các cột SenderName, SenderPhone, SenderRank, SenderUnit được tự thêm khi có góp ý mới |
+| `Mailboxes` | MailboxID, Name, Description, Location, Status, UnitID |
+| `Feedbacks` | FeedbackID, MailboxID, Content, Status, IsPublic, CreatedAt, UpdatedAt, RespondedAt, AssignedUnitID, OwnerUnitID, EscalationState, EscalationCount, DueAt; các cột SenderName, SenderPhone, SenderRank, SenderUnit được tự thêm khi có góp ý mới |
 | `Responses` | ResponseID, FeedbackID, AdminID, Content, CreatedAt |
 | `Users` | UserID, Username, PasswordHash, FullName, Role, Status, CreatedAt, UnitID |
 | `StatusHistory` | HistoryID, FeedbackID, OldStatus, NewStatus, ChangedBy, Note, CreatedAt |
-| `Units` | UnitID, Name, Description, Status, CreatedAt |
-| `AssignmentHistory` | HistoryID, FeedbackID, FromUnitID, ToUnitID, ChangedBy, Note, CreatedAt |
+| `Units` | UnitID, Name, Description, Status, CreatedAt, Type |
+| `AssignmentHistory` | HistoryID, FeedbackID, FromUnitID, ToUnitID, ChangedBy, Note, CreatedAt, Action |
 
 Không đổi tên sheet hoặc cột nếu chưa cập nhật mã tương ứng.
 
@@ -208,13 +216,15 @@ Không đặt secret trực tiếp trong mã nguồn Apps Script.
 
 Không công khai thông tin bí mật; URL Web App không thay thế cơ chế xác thực HMAC.
 
-### Nâng cấp từ bản chưa có phân công đơn vị
+### Nâng cấp Google Sheets
+
+Làm các bước này mỗi khi cập nhật từ bản cũ:
 
 1. Sao lưu Google Sheets.
-2. Chép `Config.gs` và `Code.gs` mới vào Apps Script.
-3. Chọn hàm `setupUnitAssignment` và bấm **Run** một lần. Hàm tạo sheet `Units`, `AssignmentHistory` và thêm cột `Users.UnitID`, `Feedbacks.AssignedUnitID`; dữ liệu cũ được giữ nguyên.
-4. Cập nhật deployment Apps Script, rồi deploy Next.js ngay sau đó.
-5. ADMIN tạo đơn vị tại `/quan-tri/don-vi`, gán đơn vị cho tài khoản STAFF tại `/quan-tri/tai-khoan`, rồi phân công các góp ý cũ.
+2. Chép **cả** `Config.gs` và `Code.gs` mới vào Apps Script.
+3. Chọn hàm `setupUnitAssignment` và bấm **Run**. Hàm thêm các sheet và cột còn thiếu, tạo sẵn các đơn vị trong `DEFAULT_UNITS`, đặt thời hạn 7 ngày cho góp ý đang mở. Dữ liệu cũ được giữ nguyên và có thể chạy lại nhiều lần.
+4. Cập nhật deployment Apps Script (**New version**), rồi deploy Next.js.
+5. ADMIN kiểm tra đơn vị tại `/quan-tri/don-vi`, gán đơn vị cho tài khoản STAFF tại `/quan-tri/tai-khoan` và gán hòm thư cho đơn vị tại `/quan-tri/hom-thu`.
 
 Cho đến khi được gán đơn vị, tài khoản STAFF chỉ xem được góp ý.
 
@@ -252,8 +262,8 @@ Truy cập trang đăng nhập tại `/dang-nhap`. Khu vực quản trị nằm 
 | `/quan-tri` | Tổng quan quản trị |
 | `/quan-tri/danh-sach` | Danh sách góp ý |
 | `/quan-tri/chi-tiet/[id]` | Chi tiết và xử lý góp ý |
-| `/quan-tri/hom-thu` | Quản lý hòm thư và mã QR |
-| `/quan-tri/don-vi` | Quản lý đơn vị (chỉ ADMIN) |
+| `/quan-tri/hom-thu` | Quản lý hòm thư, đơn vị phụ trách và mã QR |
+| `/quan-tri/don-vi` | Quản lý đơn vị và phòng ban (chỉ ADMIN) |
 | `/quan-tri/tai-khoan` | Quản lý tài khoản (chỉ ADMIN) |
 | `/api/health` | Kiểm tra kết nối Next.js và Apps Script |
 
@@ -320,6 +330,7 @@ Khi có lỗi, Apps Script trả `success: false` kèm `errorCode` và `message`
 | `CONFLICT` | 409 | Trùng username, hòm thư ngừng hoạt động... |
 | `SYSTEM_ERROR` | 502 | Lỗi cấu hình hoặc nội bộ, như thiếu sheet, thiếu cột |
 | `BUSY` | 503 | Hệ thống đang bận |
+| `SETUP_REQUIRED` | 503 | Chưa chép `Config.gs` mới hoặc chưa chạy `setupUnitAssignment` |
 
 Với `SYSTEM_ERROR`, người dùng chỉ thấy thông báo chung. Xem nguyên nhân chi tiết tại **Apps Script → Executions**.
 

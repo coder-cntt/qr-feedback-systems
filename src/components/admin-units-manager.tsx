@@ -18,6 +18,7 @@ export default function AdminUnitsManager() {
   const [editing, setEditing] = useState<Unit | null>(null);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [type, setType] = useState<Unit["type"]>("UNIT");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -26,6 +27,7 @@ export default function AdminUnitsManager() {
     setEditing(null);
     setName("");
     setDescription("");
+    setType("UNIT");
   }
 
   async function save(method: "POST" | "PATCH", body: object) {
@@ -58,8 +60,9 @@ export default function AdminUnitsManager() {
           status: editing.status,
           name,
           description,
+          type,
         })
-      : save("POST", { name, description }));
+      : save("POST", { name, description, type }));
   }
 
   function handleToggleStatus(unit: Unit) {
@@ -84,7 +87,8 @@ export default function AdminUnitsManager() {
           Quản lý đơn vị
         </h2>
         <p className="mt-1 text-sm text-slate-500">
-          Các đầu mối được phân công giải quyết góp ý.
+          Đơn vị phụ trách hòm thư. Phòng ban cấp trên nhận góp ý do đơn vị
+          kiến nghị.
         </p>
       </div>
 
@@ -130,6 +134,26 @@ export default function AdminUnitsManager() {
           </div>
 
           <div>
+            <label
+              htmlFor="unitType"
+              className="mb-1 block text-sm font-medium"
+            >
+              Loại
+            </label>
+            <select
+              id="unitType"
+              value={type}
+              onChange={(event) =>
+                setType(event.target.value as Unit["type"])
+              }
+              className={inputClass}
+            >
+              <option value="UNIT">Đơn vị cơ sở</option>
+              <option value="DEPARTMENT">Phòng ban cấp trên</option>
+            </select>
+          </div>
+
+          <div className="sm:col-span-2">
             <label
               htmlFor="unitDescription"
               className="mb-1 block text-sm font-medium"
@@ -184,10 +208,12 @@ export default function AdminUnitsManager() {
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[650px] text-left text-sm">
-              <thead className="admin-tabel-head">
+            <table className="w-full min-w-[820px] text-left text-sm">
+              <thead className="admin-table-head">
                 <tr>
                   <th className="px-3 py-3">Đơn vị</th>
+                  <th className="px-3 py-3">Loại</th>
+                  <th className="px-3 py-3">Hòm thư</th>
                   <th className="px-3 py-3">Tài khoản</th>
                   <th className="px-3 py-3">Đang xử lý / Tổng</th>
                   <th className="px-3 py-3">Trạng thái</th>
@@ -205,7 +231,21 @@ export default function AdminUnitsManager() {
                         {unit.description && ` · ${unit.description}`}
                       </p>
                     </td>
-                    <td className="px-3 py-3">{unit.staffCount}</td>
+                    <td className="px-3 py-3">
+                      {unit.type === "DEPARTMENT"
+                        ? "Phòng ban cấp trên"
+                        : "Đơn vị cơ sở"}
+                    </td>
+                    <td className="px-3 py-3">{unit.mailboxCount}</td>
+                    <td className="px-3 py-3">
+                      {unit.staffCount > 0 || unit.status !== "ACTIVE" ? (
+                        unit.staffCount
+                      ) : (
+                        <span className="font-semibold text-amber-800">
+                          Chưa có
+                        </span>
+                      )}
+                    </td>
                     <td className="px-3 py-3">
                       {unit.openCount} / {unit.totalCount}
                     </td>
@@ -222,6 +262,7 @@ export default function AdminUnitsManager() {
                             setEditing(unit);
                             setName(unit.name);
                             setDescription(unit.description);
+                            setType(unit.type);
                             setError("");
                             setMessage("");
                           }}

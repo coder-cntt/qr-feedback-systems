@@ -12,7 +12,12 @@ import { useSnackbar } from "@/components/snackbar";
 import { FEEDBACK_UPDATED_EVENT } from "@/components/pending-feedback-notice";
 
 import AssignUnitForm from "@/components/assign-unit-form";
+import {
+  EscalateForm,
+  RespondEscalationForm,
+} from "@/components/escalation-forms";
 import { useUnits } from "@/lib/admin-client";
+import { ESCALATION_LABELS, getDeadline } from "@/lib/deadline";
 
 type Feedback = {
   feedbackId: string;
@@ -23,7 +28,12 @@ type Feedback = {
   assignedUnitId: string;
   assignedUnitName: string;
   canProcess: boolean;
-  canUnassign: boolean;
+  ownerUnitName: string;
+  escalationState: string;
+  dueAt: string | null;
+  canAssign: boolean;
+  canEscalate: boolean;
+  canRespondEscalation: boolean;
   content: string;
   status: string;
   isPublic: boolean;
@@ -60,6 +70,7 @@ type Sender = {
 
 type AssignmentHistory = {
   historyId: string;
+  action: string;
   fromUnitName: string;
   toUnitName: string;
   changedByName: string;
@@ -76,6 +87,29 @@ type DetailResult = {
   assignments?: AssignmentHistory[];
   sender?: Sender | null;
 };
+
+const ASSIGNMENT_LABELS: Record<string, string> = {
+  MAILBOX: "Chuyển theo hòm thư",
+  ESCALATE: "Kiến nghị cấp trên",
+  ADMIN_REVIEW: "Kiến nghị, chờ ADMIN quyết định",
+  ACCEPT: "Phòng ban tiếp nhận",
+  RETURN: "Phòng ban trả lại",
+  ASSIGN: "ADMIN chuyển",
+};
+
+function getReadOnlyMessage(feedback: Feedback) {
+  if (feedback.escalationState === "PENDING") {
+    return `Đang chờ ${feedback.assignedUnitName} trả lời kiến nghị của ${feedback.ownerUnitName}.`;
+  }
+
+  if (feedback.escalationState === "ADMIN_REVIEW") {
+    return "Góp ý đã được kiến nghị nhiều lần nên đang chờ ADMIN quyết định nơi xử lý.";
+  }
+
+  return feedback.assignedUnitId
+    ? "Góp ý này thuộc đơn vị khác nên bạn chỉ có thể xem."
+    : "Hòm thư của góp ý này chưa có đơn vị phụ trách nên bạn chỉ có thể xem.";
+}
 
 const STATUS_OPTIONS = [
   { value: "NEW", label: "Mới tiếp nhận" },
@@ -133,6 +167,7 @@ export default function FeedbackDetailPage() {
   const [formError, setFormError] = useState("");
   const { snackbar, showSnackbar } = useSnackbar();
 
+  const [escalating, setEscalating] = useState(false);
   const [newResponse, setNewResponse] = useState("");
   const [newStatus, setNewStatus] = useState("NEW");
 
@@ -178,6 +213,13 @@ export default function FeedbackDetailPage() {
   useEffect(() => {
     void loadDetail();
   }, [loadDetail]);
+
+  async function handleUnitChanged(message: string) {
+    await loadDetail();
+    setEscalating(false);
+    showSnackbar(message);
+    window.dispatchEvent(new Event(FEEDBACK_UPDATED_EVENT));
+  }
 
   // Cập nhật trạng thái và gửi phản hồi.
   async function handleUpdateFeedback(
@@ -378,6 +420,8 @@ export default function FeedbackDetailPage() {
     );
   }
 
+  const deadline = getDeadline(feedback.dueAt);
+
   return (
     <div className="space-y-6">
       {/* Tiêu đề */}
@@ -562,8 +606,32 @@ export default function FeedbackDetailPage() {
             Đơn vị giải quyết
           </h3>
           <p className="mt-1 font-semibold text-slate-800">
-            {feedback.assignedUnitName || "Chưa phân công"}
+            {feedback.assignedUnitName || "Chưa có đơn vị, ADMIN xử lý"}
           </p>
+
+          {(deadline || ESCALATION_LABELS[feedback.escalationState]) && (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {ESCALATION_LABELS[feedback.escalationState] && (
+                <span className="rounded-full border border-[#C5D3A0] bg-white px-3 py-1 text-xs font-semibold text-[#35451A]">
+                  {ESCALATION_LABELS[feedback.escalationState]}
+                </span>
+              )}
+              {deadline && (
+                <span
+                  className={`rounded-full border px-3 py-1 text-xs font-semibold ${deadline.className}`}
+                >
+                  {deadline.label} · Hạn {formatDate(feedback.dueAt)}
+                </span>
+              )}
+            </div>
+          )}
+
+          {feedback.ownerUnitName &&
+            feedback.ownerUnitName !== feedback.assignedUnitName && (
+              <p className="mt-2 text-sm text-slate-600">
+                Đơn vị kiến nghị: {feedback.ownerUnitName}
+              </p>
+            )}
         </div>
 
         <div className="space-y-4 p-5 sm:p-6">
@@ -573,31 +641,60 @@ export default function FeedbackDetailPage() {
             </p>
           )}
 
-          {feedback.canProcess ? (
+          {feedback.canRespondEscalation && (
+            <RespondEscalationForm
+              feedbackId={feedback.feedbackId}
+              ownerUnitName={feedback.ownerUnitName}
+              onDone={handleUnitChanged}
+            />
+          )}
+
+          {feedback.canEscalate &&
+            (escalating ? (
+              <EscalateForm
+                feedbackId={feedback.feedbackId}
+                units={units}
+                onDone={handleUnitChanged}
+              />
+            ) : (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-sm text-slate-600">
+                  Vượt thẩm quyền của đơn vị? Hãy kiến nghị phòng ban cấp trên.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setEscalating(true)}
+                  className="admin-btn-secondary min-h-11 shrink-0"
+                >
+                  Kiến nghị cấp trên
+                </button>
+              </div>
+            ))}
+
+          {feedback.canAssign && (
             <AssignUnitForm
               feedbackId={feedback.feedbackId}
               currentUnitId={feedback.assignedUnitId}
               units={units}
-              canUnassign={feedback.canUnassign}
+              canUnassign
+              allowCurrent={["PENDING", "ADMIN_REVIEW"].includes(
+                feedback.escalationState
+              )}
               showNote
-              onDone={async (message) => {
-                await loadDetail();
-                showSnackbar(message);
-                window.dispatchEvent(new Event(FEEDBACK_UPDATED_EVENT));
-              }}
+              onDone={handleUnitChanged}
             />
-          ) : (
+          )}
+
+          {!feedback.canProcess && !feedback.canRespondEscalation && (
             <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
-              {feedback.assignedUnitId
-                ? "Góp ý này thuộc đơn vị khác nên bạn chỉ có thể xem."
-                : "Góp ý này chưa được ADMIN phân công nên bạn chỉ có thể xem."}
+              {getReadOnlyMessage(feedback)}
             </p>
           )}
 
           {assignments.length > 0 && (
             <div className="space-y-3 border-t border-slate-100 pt-4">
               <h4 className="text-sm font-semibold text-slate-700">
-                Lịch sử phân công ({assignments.length})
+                Lịch sử chuyển xử lý (nội bộ, {assignments.length})
               </h4>
 
               {assignments.map((item) => (
@@ -606,15 +703,17 @@ export default function FeedbackDetailPage() {
                   className="rounded-lg bg-[#F5F7EF] px-4 py-3"
                 >
                   <p className="text-sm font-semibold text-slate-800">
-                    {item.fromUnitName || "Chưa phân công"} →{" "}
-                    {item.toUnitName || "Chưa phân công"}
+                    {item.fromUnitName === item.toUnitName
+                      ? item.toUnitName
+                      : `${item.fromUnitName || "Chưa phân công"} → ${item.toUnitName || "Chưa phân công"}`}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
+                    {ASSIGNMENT_LABELS[item.action] || "Phân công"} ·{" "}
                     {item.changedByName} · {formatDate(item.createdAt)}
                   </p>
                   {item.note && (
                     <p className="mt-2 whitespace-pre-wrap break-words text-sm text-slate-600">
-                      Ghi chú: {item.note}
+                      {item.note}
                     </p>
                   )}
                 </div>
