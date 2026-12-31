@@ -40,6 +40,8 @@
 - Quản lý đơn vị, tài khoản và cài đặt (chỉ ADMIN).
 - **Công khai góp ý:** STAFF tự xem lại, che thông tin nhạy cảm rồi công khai góp ý của đơn vị mình. ADMIN có thể bật bước duyệt trong Cài đặt; khi đó STAFF chỉ đề nghị và mọi phản hồi mới của STAFF trên góp ý đang công khai phải duyệt lại.
 - **Bản công khai riêng:** màn hình công khai hiện nguyên văn, cảnh báo cụm từ giống phiên hiệu, vị trí, số điện thoại, email, mã tra cứu và gợi ý bản thay bằng `[ẩn]`. Cán bộ dùng gợi ý hoặc tự sửa, rồi phải tích xác nhận mới đăng được. Trang công khai chỉ hiện và chỉ tìm kiếm trên bản này. Cán bộ và người gửi có mã đầy đủ vẫn đọc được nguyên văn.
+- **Báo cáo:** chọn theo tháng, quý, 6 tháng, năm hoặc khoảng ngày tùy ý. STAFF chỉ xem đơn vị mình. Xuất báo cáo chính, Phụ lục I (bảng số liệu), Phụ lục II (nội dung góp ý) thành các file Word riêng và danh sách Excel, nằm chung một thư mục nén.
+- **Lĩnh vực góp ý:** hệ thống gợi ý theo từ khóa, cán bộ xác nhận khi xử lý hoặc xác nhận hàng loạt ở trang Báo cáo. ADMIN sửa danh sách và từ khóa trong Cài đặt.
 - Bộ nhận diện (`src/lib/sensitive-terms.ts`) có thể bỏ sót, ví dụ tên người, quân số, vũ khí hoặc số viết bằng chữ, nên vẫn cần đọc kỹ.
 
 Trạng thái góp ý:
@@ -71,6 +73,13 @@ Lưu ý:
 - Lý do kiến nghị và ý kiến chỉ đạo là nội bộ, người gửi góp ý không xem được.
 - Góp ý quá hạn được tô đỏ và nhắc ở trang tổng quan; hệ thống chưa gửi email hay tin nhắn.
 - Quyền được kiểm tra trong Apps Script, không chỉ ở giao diện. Thời hạn được đặt bằng `UNIT_DEADLINE_DAYS` và `DEPARTMENT_DEADLINE_DAYS` trong `Code.gs`.
+
+### Cách tính báo cáo
+
+- Còn tồn = tồn kỳ trước + nhận mới - đã xong. "Đã xong" gồm đã giải quyết và từ chối, tính theo lần chuyển trạng thái gần nhất trong `StatusHistory`.
+- Góp ý được tính cho đơn vị đang phụ trách, nên số theo đơn vị của kỳ cũ có thể đổi nếu góp ý được chuyển sau đó.
+- Tỷ lệ đúng hạn chỉ tính góp ý có thời hạn, so với thời hạn cuối cùng được giao.
+- Vấn đề lặp lại: từ 3 góp ý cùng hòm thư và cùng lĩnh vực trong kỳ.
 
 ## 3. Kiến trúc tổng quan
 
@@ -193,6 +202,7 @@ Tạo một Spreadsheet dành riêng cho hệ thống. Có thể tải file mẫ
 | `StatusHistory` | HistoryID, FeedbackID, OldStatus, NewStatus, ChangedBy, Note, CreatedAt |
 | `Units` | UnitID, Name, Description, Status, CreatedAt, Type |
 | `PublicReview` | FeedbackID, Type, ItemID, Content, UpdatedBy, UpdatedAt. Do `setupPublicReview` tạo |
+| `FeedbackTopics` | FeedbackID, TopicID, UpdatedBy, UpdatedAt. Do `setupFeedbackTopics` tạo |
 | `AssignmentHistory` | HistoryID, FeedbackID, FromUnitID, ToUnitID, ChangedBy, Note, CreatedAt, Action |
 
 Không đổi tên sheet hoặc cột nếu chưa cập nhật mã tương ứng.
@@ -241,8 +251,9 @@ Làm các bước này mỗi khi cập nhật từ bản cũ:
 2. Chép **cả** `Config.gs` và `Code.gs` mới vào Apps Script.
 3. Chọn hàm `setupUnitAssignment` và bấm **Run**. Hàm thêm các sheet và cột còn thiếu, tạo sẵn các đơn vị trong `DEFAULT_UNITS`, đặt thời hạn 7 ngày cho góp ý đang mở. Dữ liệu cũ được giữ nguyên và có thể chạy lại nhiều lần.
 4. Chọn hàm `setupPublicReview` và bấm **Run**. Hàm chỉ thêm một sheet mới tên `PublicReview` để lưu việc duyệt và bản đã che, không đụng tới các sheet khác.
-5. Cập nhật deployment Apps Script (**New version**), rồi deploy Next.js. `/api/health` phải báo `appsScriptVersion` bằng `CODE_VERSION` trong `Code.gs`.
-6. ADMIN kiểm tra đơn vị tại `/quan-tri/don-vi`, gán đơn vị cho tài khoản STAFF tại `/quan-tri/tai-khoan` và gán hòm thư cho đơn vị tại `/quan-tri/hom-thu`.
+5. Chọn hàm `setupFeedbackTopics` và bấm **Run**. Hàm chỉ thêm một sheet mới tên `FeedbackTopics` để lưu lĩnh vực.
+6. Cập nhật deployment Apps Script (**New version**), rồi deploy Next.js. `/api/health` phải báo `appsScriptVersion` bằng `CODE_VERSION` trong `Code.gs`.
+7. ADMIN kiểm tra đơn vị tại `/quan-tri/don-vi`, gán đơn vị cho tài khoản STAFF tại `/quan-tri/tai-khoan` và gán hòm thư cho đơn vị tại `/quan-tri/hom-thu`.
 
 Cho đến khi được gán đơn vị, tài khoản STAFF chỉ xem được góp ý.
 
@@ -287,7 +298,8 @@ Truy cập trang đăng nhập tại `/dang-nhap`. Khu vực quản trị nằm 
 | `/quan-tri/hom-thu` | Quản lý hòm thư, đơn vị phụ trách và mã QR |
 | `/quan-tri/don-vi` | Quản lý đơn vị và phòng ban (chỉ ADMIN) |
 | `/quan-tri/tai-khoan` | Quản lý tài khoản (chỉ ADMIN) |
-| `/quan-tri/cai-dat` | Tên, logo, tiền tố mã và quy tắc công khai (chỉ ADMIN) |
+| `/quan-tri/bao-cao` | Báo cáo theo kỳ, xuất Word và Excel |
+| `/quan-tri/cai-dat` | Tên, logo, tiền tố mã, quy tắc công khai và lĩnh vực (chỉ ADMIN) |
 | `/api/health` | Kiểm tra kết nối Next.js và Apps Script |
 
 Một số trang quản trị yêu cầu đăng nhập và quyền phù hợp.
@@ -340,6 +352,8 @@ src/
     ├── admin-client.ts  # Gọi API và cache ở trình duyệt
     ├── api-error.ts     # Đổi errorCode thành HTTP status
     ├── app-script.ts    # Gọi Apps Script qua HMAC
+    ├── report*.ts       # Tính số liệu, viết câu văn và tạo file báo cáo
+    ├── topics.ts        # Lĩnh vực mặc định và gợi ý theo từ khóa
     ├── backend.ts       # Gọi action và xóa cache liên quan
     ├── public-data.ts   # Cache máy chủ cho dữ liệu công khai
     ├── auth.ts          # Xác thực và quản lý session

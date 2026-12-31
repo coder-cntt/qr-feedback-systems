@@ -95,6 +95,7 @@ export function createAppsScript(sheets: Sheets, code = read("Code.gs")) {
       Charset: {},
       DigestAlgorithm: {},
       getUuid: () => randomUUID(),
+      newBlob: (value: string) => ({ getBytes: () => [...Buffer.from(value)] }),
       // Apps Script trả byte có dấu.
       computeDigest: (_: unknown, value: string) => [
         ...new Int8Array(createHash("sha256").update(value).digest()),

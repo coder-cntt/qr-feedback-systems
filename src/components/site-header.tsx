@@ -24,7 +24,7 @@ async function HeaderBrand() {
 
 export default function SiteHeader() {
   return (
-    <header className="sticky top-0 z-50 border-b border-slate-200 bg-white">
+    <header className="print:hidden sticky top-0 z-50 border-b border-slate-200 bg-white">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-3 py-2 sm:py-3 sm:min-h-[76px] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 lg:px-8">
         <Link
           href="/"

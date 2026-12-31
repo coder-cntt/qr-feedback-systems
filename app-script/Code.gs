@@ -127,7 +127,7 @@ function isFeedbackPublic_(status, isPublic) {
 
 
 // Phiên bản của file này. Xem tại /api/health để biết đã triển khai bản nào.
-const CODE_VERSION = "1.2.1";
+const CODE_VERSION = "1.3.0";
 
 const CODE_PREFIX_PATTERN = /^[A-Z0-9]{2,10}$/;
 
@@ -1978,6 +1978,19 @@ function handleApiAction_(payload) {
 
     case "updateSettings":
       return updateSettings(data);
+
+    case "getReportData":
+      return getReportData(data);
+
+    case "getTopics":
+      requireActiveFeedbackOperator_(data.actorUserId);
+      return { success: true, topics: getTopics_() };
+
+    case "updateTopics":
+      return updateTopics(data);
+
+    case "setFeedbackTopics":
+      return setFeedbackTopics(data);
     
     case "listUnits":
       return listUnits(data);
@@ -3901,6 +3914,8 @@ function getAdminFeedbackDetail(input) {
         isOpen && isMyUnit && escalationState === "PENDING",
       content: String(feedback.Content || ""),
       publicContent: review.contents[feedbackId] || null,
+      // null: chưa xác nhận lĩnh vực.
+      topicId: getFeedbackTopics_()[feedbackId] || null,
       status: String(feedback.Status || "").toUpperCase(),
       isPublic: isTrue_(feedback.IsPublic),
       visibility: getVisibility_(feedback, review),
@@ -5999,4 +6014,396 @@ function getPublicVersionRecords_(feedbackId, feedback, input, review) {
   });
 
   return records;
+}
+
+
+/* =========================================================
+ * BÁO CÁO VÀ LĨNH VỰC
+ *
+ * Lĩnh vực của góp ý lưu ở sheet FeedbackTopics, tách riêng để không đổi cấu
+ * trúc các sheet cũ. Danh sách lĩnh vực do ADMIN sửa lưu trong Script
+ * Properties; chưa sửa lần nào thì dùng danh sách mặc định trong Next.js.
+ * ========================================================= */
+
+const TOPICS_KEY = "FEEDBACK_TOPICS";
+const TOPIC_ID_PATTERN = /^[a-z0-9-]{1,40}$/;
+const FEEDBACK_TOPICS_SHEET = "FeedbackTopics";
+
+const FEEDBACK_TOPICS_HEADERS = [
+  "FeedbackID",
+  "TopicID",
+  "UpdatedBy",
+  "UpdatedAt"
+];
+
+
+/**
+ * Chạy một lần trong trình soạn thảo Apps Script.
+ * Chỉ thêm sheet FeedbackTopics, không đụng tới các sheet khác.
+ */
+function setupFeedbackTopics() {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+
+  if (spreadsheet.getSheetByName(FEEDBACK_TOPICS_SHEET)) {
+    console.log("Sheet " + FEEDBACK_TOPICS_SHEET + " đã có, không thay đổi gì.");
+    return;
+  }
+
+  spreadsheet
+    .insertSheet(FEEDBACK_TOPICS_SHEET)
+    .getRange(1, 1, 1, FEEDBACK_TOPICS_HEADERS.length)
+    .setValues([FEEDBACK_TOPICS_HEADERS]);
+
+  console.log("Đã tạo sheet " + FEEDBACK_TOPICS_SHEET + ".");
+}
+
+
+/** Danh sách lĩnh vực ADMIN đã sửa; null nếu đang dùng mặc định. */
+function getTopics_() {
+  const stored = PropertiesService
+    .getScriptProperties()
+    .getProperty(TOPICS_KEY);
+
+  try {
+    return stored ? JSON.parse(stored) : null;
+  } catch (error) {
+    console.error("Invalid " + TOPICS_KEY + ":", error);
+
+    return null;
+  }
+}
+
+
+function updateTopics(input) {
+  requireActiveAdmin_(input.actorUserId);
+
+  const text = value => String(value || "").trim();
+  const topics = (Array.isArray(input.topics) ? input.topics : [])
+    .map(item => ({
+      id: text(item && item.id),
+      group: text(item && item.group),
+      name: text(item && item.name),
+      keywords: text(item && item.keywords),
+      active: Boolean(item && item.active)
+    }));
+  const ids = new Set(topics.map(item => item.id));
+
+  if (
+    topics.length < 1 ||
+    topics.length > 40 ||
+    ids.size !== topics.length ||
+    topics.some(item =>
+      !TOPIC_ID_PATTERN.test(item.id) ||
+      !item.group || item.group.length > 60 ||
+      !item.name || item.name.length > 60 ||
+      item.keywords.length > 500
+    )
+  ) {
+    throw apiError_(
+      "INVALID_INPUT",
+      "Mỗi lĩnh vực cần tên và nhóm, tối đa 60 ký tự; từ khóa tối đa 500 ký tự."
+    );
+  }
+
+  const value = JSON.stringify(topics);
+
+  // Script Properties chỉ nhận tối đa 9 KB cho mỗi giá trị.
+  if (Utilities.newBlob(value).getBytes().length > 9000) {
+    throw apiError_(
+      "INVALID_INPUT",
+      "Danh sách lĩnh vực quá dài. Hãy bớt từ khóa."
+    );
+  }
+
+  PropertiesService.getScriptProperties().setProperty(TOPICS_KEY, value);
+
+  return { success: true, message: "Đã lưu danh sách lĩnh vực." };
+}
+
+
+/** FeedbackID -> TopicID. Rỗng nếu chưa có sheet FeedbackTopics. */
+function getFeedbackTopics_() {
+  const map = {};
+  const sheet = SpreadsheetApp
+    .getActiveSpreadsheet()
+    .getSheetByName(FEEDBACK_TOPICS_SHEET);
+
+  if (!sheet || sheet.getLastRow() < 2) return map;
+
+  const table = readTable_(FEEDBACK_TOPICS_SHEET, FEEDBACK_TOPICS_HEADERS);
+
+  table.rows.forEach(row => {
+    map[String(row[table.indexes.FeedbackID] || "").trim()] =
+      String(row[table.indexes.TopicID] || "").trim();
+  });
+
+  return map;
+}
+
+
+/** Xác nhận lĩnh vực cho một hoặc nhiều góp ý. */
+function setFeedbackTopics(input) {
+  const items = (Array.isArray(input.items) ? input.items : []).map(item => ({
+    feedbackId: String((item && item.feedbackId) || "").trim(),
+    topicId: String((item && item.topicId) || "").trim()
+  }));
+
+  if (
+    items.length < 1 ||
+    items.length > 200 ||
+    items.some(item =>
+      !item.feedbackId || !TOPIC_ID_PATTERN.test(item.topicId)
+    )
+  ) {
+    throw apiError_("INVALID_INPUT", "Danh sách lĩnh vực không hợp lệ.");
+  }
+
+  const lock = LockService.getScriptLock();
+
+  try {
+    lock.waitLock(10000);
+
+    const actor = requireActiveFeedbackOperator_(input.actorUserId);
+    const feedbacks = readTable_(
+      CONFIG.SHEETS.FEEDBACKS,
+      ["FeedbackID", "AssignedUnitID", "EscalationState"]
+    );
+    const rowById = {};
+
+    feedbacks.rows.forEach(row => {
+      rowById[String(row[feedbacks.indexes.FeedbackID] || "").trim()] = row;
+    });
+
+    // Kiểm tra hết rồi mới ghi, không ghi dở dang.
+    items.forEach(item => {
+      const row = rowById[item.feedbackId];
+
+      if (!row) throw apiError_("NOT_FOUND", "Không tìm thấy góp ý.");
+
+      requireFeedbackProcessor_(
+        actor,
+        row[feedbacks.indexes.AssignedUnitID],
+        row[feedbacks.indexes.EscalationState]
+      );
+    });
+
+    const sheet = SpreadsheetApp
+      .getActiveSpreadsheet()
+      .getSheetByName(FEEDBACK_TOPICS_SHEET);
+
+    if (!sheet) {
+      throw apiError_(
+        "SETUP_REQUIRED",
+        "Chưa có sheet " + FEEDBACK_TOPICS_SHEET + " để lưu lĩnh vực. " +
+        "ADMIN hãy chạy hàm setupFeedbackTopics trong Apps Script."
+      );
+    }
+
+    const table = readTable_(FEEDBACK_TOPICS_SHEET, FEEDBACK_TOPICS_HEADERS);
+    const rowNumbers = {};
+    const now = new Date();
+    let nextRow = sheet.getLastRow() + 1;
+
+    table.rows.forEach((row, index) => {
+      rowNumbers[String(row[table.indexes.FeedbackID] || "").trim()] = index + 2;
+    });
+
+    items.forEach(item => {
+      const values = {
+        FeedbackID: item.feedbackId,
+        TopicID: item.topicId,
+        UpdatedBy: actor.userId,
+        UpdatedAt: now
+      };
+
+      rowNumbers[item.feedbackId] = rowNumbers[item.feedbackId] || nextRow++;
+
+      sheet
+        .getRange(rowNumbers[item.feedbackId], 1, 1, table.headers.length)
+        .setValues([table.headers.map(header => values[header] ?? "")]);
+    });
+
+    return {
+      success: true,
+      message: items.length > 1
+        ? "Đã xác nhận lĩnh vực cho " + items.length + " góp ý."
+        : "Đã lưu lĩnh vực."
+    };
+  } finally {
+    if (lock.hasLock()) {
+      lock.releaseLock();
+    }
+  }
+}
+
+
+/**
+ * Dữ liệu để Next.js tính báo cáo. STAFF chỉ nhận góp ý của đơn vị mình.
+ * Không trả thông tin người gửi. Nội dung chỉ kèm theo góp ý nhận trong kỳ
+ * hoặc chưa xử lý xong khi hết kỳ.
+ */
+function getReportData(input) {
+  const actor = requireActiveFeedbackOperator_(input.actorUserId);
+  const from = new Date(input.from);
+  const to = new Date(input.to);
+
+  if (isNaN(from.getTime()) || isNaN(to.getTime()) || from >= to) {
+    throw apiError_("INVALID_INPUT", "Khoảng thời gian không hợp lệ.");
+  }
+
+  const unitId = actor.role === "ADMIN"
+    ? String(input.unitId || "").trim()
+    : actor.unitId;
+
+  if (actor.role !== "ADMIN" && !unitId) {
+    throw apiError_(
+      "FORBIDDEN",
+      "Tài khoản của bạn chưa được gán đơn vị. Vui lòng liên hệ ADMIN."
+    );
+  }
+
+  function readObjects(sheetName, headers) {
+    const table = readTable_(sheetName, headers);
+
+    return table.rows.map(row => {
+      const item = {};
+
+      table.headers.forEach((header, index) => {
+        item[header] = row[index];
+      });
+
+      return item;
+    });
+  }
+
+  function text(value) {
+    return String(value || "").trim();
+  }
+
+  function toDate(value) {
+    if (!value) return null;
+
+    const date = value instanceof Date ? value : new Date(value);
+
+    return isNaN(date.getTime()) ? null : date;
+  }
+
+  const iso = date => (date ? date.toISOString() : null);
+
+  // Lần gần nhất góp ý chuyển sang trạng thái đã xong.
+  const closedDates = {};
+
+  readObjects(
+    CONFIG.SHEETS.STATUS_HISTORY,
+    ["FeedbackID", "NewStatus", "CreatedAt"]
+  ).forEach(item => {
+    const date = toDate(item.CreatedAt);
+    const status = text(item.NewStatus).toUpperCase();
+
+    if (!date || isOpenStatus_(status)) return;
+
+    const key = text(item.FeedbackID) + "|" + status;
+
+    if (!closedDates[key] || date > closedDates[key]) closedDates[key] = date;
+  });
+
+  const responses = {};
+
+  readResponses_().forEach(item => {
+    const entry = responses[item.feedbackId] ||
+      (responses[item.feedbackId] = { count: 0, last: "" });
+
+    entry.count++;
+    entry.last = item.content;
+  });
+
+  const topics = getFeedbackTopics_();
+  const visibleIds = new Set();
+  const items = [];
+
+  readObjects(
+    CONFIG.SHEETS.FEEDBACKS,
+    ["FeedbackID", "MailboxID", "Content", "Status", "CreatedAt"]
+      .concat(FEEDBACK_UNIT_HEADERS)
+  ).forEach(item => {
+    const feedbackId = text(item.FeedbackID);
+    const createdAt = toDate(item.CreatedAt);
+
+    if (
+      !feedbackId ||
+      !createdAt ||
+      (unitId && text(item.AssignedUnitID) !== unitId)
+    ) {
+      return;
+    }
+
+    visibleIds.add(feedbackId);
+
+    const status = text(item.Status).toUpperCase();
+    const closedAt = isOpenStatus_(status)
+      ? null
+      : closedDates[feedbackId + "|" + status] ||
+        toDate(item.RespondedAt) ||
+        toDate(item.UpdatedAt) ||
+        createdAt;
+    const hasContent = createdAt < to &&
+      (createdAt >= from || !closedAt || closedAt >= to);
+    const response = responses[feedbackId];
+
+    items.push({
+      feedbackId: feedbackId,
+      mailboxId: text(item.MailboxID),
+      unitId: text(item.AssignedUnitID),
+      status: status,
+      isPublic: isFeedbackPublic_(status, item.IsPublic),
+      createdAt: iso(createdAt),
+      closedAt: iso(closedAt),
+      dueAt: iso(toDate(item.DueAt)),
+      topicId: topics[feedbackId] || null,
+      responseCount: response ? response.count : 0,
+      content: hasContent ? String(item.Content || "") : "",
+      response: hasContent && response ? response.last : "",
+      canProcess: canProcessFeedback_(
+        actor,
+        item.AssignedUnitID,
+        item.EscalationState
+      )
+    });
+  });
+
+  const escalations = readObjects(
+    CONFIG.SHEETS.ASSIGNMENT_HISTORY,
+    ["FeedbackID", "Action", "CreatedAt"]
+  )
+    .filter(item => {
+      const date = toDate(item.CreatedAt);
+
+      return date && date >= from && date < to &&
+        visibleIds.has(text(item.FeedbackID));
+    })
+    .map(item => text(item.Action));
+
+  const unitMap = getUnitMap_();
+
+  return {
+    success: true,
+    generatedAt: new Date().toISOString(),
+    viewer: {
+      role: actor.role,
+      unitName: getUnitName_(unitMap, actor.unitId)
+    },
+    unitName: getUnitName_(unitMap, unitId),
+    topics: getTopics_(),
+    units: Object.keys(unitMap).map(id => ({
+      unitId: id,
+      name: unitMap[id].name
+    })),
+    mailboxes: readObjects(CONFIG.SHEETS.MAILBOXES, ["MailboxID", "Name"])
+      .map(item => ({
+        mailboxId: text(item.MailboxID),
+        name: text(item.Name)
+      })),
+    escalations: escalations,
+    items: items
+  };
 }

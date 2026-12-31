@@ -24,10 +24,11 @@ type FeedbackDetail = {
   content: string;
   status: string;
   isPublic: boolean;
-  // Bản Code.gs cũ không trả ba trường này.
+  // Bản Code.gs cũ không trả các trường này.
   visibility?: Visibility;
   publicContent?: string | null;
   canPublish?: boolean;
+  topicId?: string | null;
   createdAt: string | null;
   updatedAt: string | null;
   respondedAt: string | null;

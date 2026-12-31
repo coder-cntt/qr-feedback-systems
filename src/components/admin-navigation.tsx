@@ -10,6 +10,7 @@ type AdminNavigationProps = {
 const adminLinks = [
   { href: "/quan-tri", label: "Tổng quan", icon: "▦" },
   { href: "/quan-tri/danh-sach", label: "Danh sách góp ý", icon: "☷" },
+  { href: "/quan-tri/bao-cao", label: "Báo cáo", icon: "▤" },
   { href: "/quan-tri/hom-thu", label: "Quản lý hòm thư", icon: "▣" },
   {
     href: "/quan-tri/don-vi",
@@ -37,7 +38,7 @@ export default function AdminNavigation({
   const pathname = usePathname();
 
   return (
-    <aside className="h-fit rounded-2xl border border-[#DCE4C8] bg-white p-2 shadow-sm sm:p-4">
+    <aside className="print:hidden h-fit rounded-2xl border border-[#DCE4C8] bg-white p-2 shadow-sm sm:p-4">
       <p className="mb-3 hidden px-3 text-xs md:block font-bold uppercase tracking-wider text-[#59652C]">
         Menu quản trị
       </p>

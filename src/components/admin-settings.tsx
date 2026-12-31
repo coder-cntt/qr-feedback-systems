@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 
 import SubmitButton from "@/components/submit-button";
+import TopicSettings from "@/components/topic-settings";
 import {
   getErrorMessage,
   refreshData,
@@ -90,6 +91,7 @@ export default function AdminSettings() {
         </p>
       )}
       {data?.settings && <SettingsForm initial={data.settings} />}
+      {data?.settings && <TopicSettings />}
     </div>
   );
 }

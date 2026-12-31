@@ -2,6 +2,8 @@
 
 import useSWR, { mutate } from "swr";
 
+import { DEFAULT_TOPICS, type Topic } from "@/lib/topics";
+
 export type Unit = {
   unitId: string;
   name: string;
@@ -63,7 +65,8 @@ export function getErrorMessage(error: unknown): string {
  * Quyền luôn được máy chủ kiểm tra lại khi thao tác.
  */
 export function useAdminData<T extends ApiResult>(
-  url: string,
+  // null: chưa đủ thông tin để tải.
+  url: string | null,
   options: { refreshInterval?: number; keepPreviousData?: boolean } = {}
 ) {
   const { data, error, isLoading, isValidating } = useSWR<T, Error>(
@@ -105,4 +108,18 @@ export function useUnits() {
   );
 
   return { units: data?.units ?? [], loading, error, reload: refreshData };
+}
+
+export function useTopics() {
+  const { data, loading, error } = useAdminData<
+    ApiResult & { topics?: Topic[] | null }
+  >("/api/admin/topics");
+
+  return { topics: data?.topics ?? DEFAULT_TOPICS, loading, error };
+}
+
+export function saveFeedbackTopics(
+  items: { feedbackId: string; topicId: string }[]
+) {
+  return requestJson<ApiResult>("/api/admin/feedback-topics", "PATCH", { items });
 }
