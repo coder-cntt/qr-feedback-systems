@@ -1,4 +1,5 @@
 import { query } from "@/lib/db";
+import { findSensitiveTerms } from "@/lib/sensitive-terms";
 import {
   canProcess,
   IS_OPEN,
@@ -11,6 +12,7 @@ import {
   type Input,
 } from "./common";
 import { AppError } from "./errors";
+import { getSettings } from "./settings";
 
 function readPaging(input: Input, defaultSize: number) {
   const page = Math.max(1, Math.floor(Number(input.page) || 1));
@@ -23,20 +25,28 @@ function readPaging(input: Input, defaultSize: number) {
   return { page: Math.min(page, 1_000_000), pageSize };
 }
 
-type ResponseJson = { id: string; content: string; createdAt: string };
+type ResponseJson = {
+  id: string;
+  content: string;
+  publicContent: string;
+  createdAt: string;
+};
 
 const RESPONSES_JSON = `
   COALESCE((
     SELECT json_agg(json_build_object(
-             'id', r.id, 'content', r.content, 'createdAt', r.created_at)
+             'id', r.id, 'content', r.content,
+             'publicContent', COALESCE(r.public_content, r.content),
+             'createdAt', r.created_at)
              ORDER BY r.created_at, r.id)
       FROM responses r WHERE r.feedback_id = f.id
   ), '[]') AS responses`;
 
-function toPublicResponses(responses: ResponseJson[]) {
+/** Chỉ người gửi, có mã đầy đủ, mới được đọc nguyên văn. */
+function toResponses(responses: ResponseJson[], original: boolean) {
   return responses.map((item) => ({
     responseId: item.id,
-    content: item.content,
+    content: original ? item.content : item.publicContent,
     createdAt: toIso(item.createdAt),
   }));
 }
@@ -57,6 +67,7 @@ export async function getFeedbackById(input: Input) {
     id: string;
     mailboxId: string;
     content: string;
+    publicContent: string;
     status: string;
     visibility: string;
     hasSecret: boolean;
@@ -64,8 +75,9 @@ export async function getFeedbackById(input: Input) {
     updatedAt: Date;
     responses: ResponseJson[];
   }>(
-    `SELECT f.id, f.mailbox_id AS "mailboxId", f.content, f.status, f.visibility,
-            f.has_secret AS "hasSecret", f.created_at AS "createdAt",
+    `SELECT f.id, f.mailbox_id AS "mailboxId", f.content,
+            COALESCE(f.public_content, f.content) AS "publicContent",
+            f.status, f.visibility, f.has_secret AS "hasSecret", f.created_at AS "createdAt",
             f.updated_at AS "updatedAt", ${RESPONSES_JSON}
        FROM feedbacks f WHERE upper(f.id) = $1`,
     [code]
@@ -84,7 +96,7 @@ export async function getFeedbackById(input: Input) {
   const canViewContent =
     isPublic || (feedback.hasSecret && !isOpenStatus(feedback.status));
   const responses = canViewContent
-    ? toPublicResponses(feedback.responses)
+    ? toResponses(feedback.responses, feedback.hasSecret)
     : [];
 
   return {
@@ -95,7 +107,11 @@ export async function getFeedbackById(input: Input) {
       isPublic,
       hasSecret: feedback.hasSecret,
       canViewContent,
-      content: canViewContent ? feedback.content : "",
+      content: !canViewContent
+        ? ""
+        : feedback.hasSecret
+          ? feedback.content
+          : feedback.publicContent,
       status: feedback.status,
       createdAt: toIso(feedback.createdAt),
       updatedAt: toIso(feedback.updatedAt),
@@ -105,6 +121,8 @@ export async function getFeedbackById(input: Input) {
   };
 }
 
+// Tìm kiếm cũng chỉ trên bản công khai, để không dò ra phần đã che.
+const PUBLIC_CONTENT = "COALESCE(f.public_content, f.content)";
 const IS_PUBLIC = "f.visibility = 'PUBLIC' AND f.status = 'RESOLVED'";
 
 export async function listPublicResolvedFeedbacks(input: Input) {
@@ -117,7 +135,7 @@ export async function listPublicResolvedFeedbacks(input: Input) {
   if (mailboxId) where.push(`f.mailbox_id = $${values.push(mailboxId)}`);
   if (keyword) {
     where.push(
-      `strpos(lower(m.name || ' ' || f.content), $${values.push(keyword)}) > 0`
+      `strpos(lower(m.name || ' ' || ${PUBLIC_CONTENT}), $${values.push(keyword)}) > 0`
     );
   }
 
@@ -139,8 +157,8 @@ export async function listPublicResolvedFeedbacks(input: Input) {
       resolvedAt: Date;
       responses: ResponseJson[];
     }>(
-      `SELECT m.name AS "mailboxName", m.location, f.content,
-              f.created_at AS "createdAt",
+      `SELECT m.name AS "mailboxName", m.location,
+              ${PUBLIC_CONTENT} AS content, f.created_at AS "createdAt",
               COALESCE(f.resolved_at, f.responded_at, f.updated_at) AS "resolvedAt",
               ${RESPONSES_JSON}
          ${from}
@@ -164,7 +182,7 @@ export async function listPublicResolvedFeedbacks(input: Input) {
       ...item,
       createdAt: toIso(item.createdAt),
       resolvedAt: toIso(item.resolvedAt),
-      responses: toPublicResponses(item.responses),
+      responses: toResponses(item.responses, false),
     })),
   };
 }
@@ -317,8 +335,15 @@ export async function listAdminFeedbacks(input: Input) {
        WHERE ${condition}`,
       values
     ),
-    query<ListRow>(
-      `SELECT ${LIST_COLUMNS} FROM feedbacks f ${LIST_JOINS}
+    query<ListRow & { publicTexts: string[] | null }>(
+      // Chỉ đọc phản hồi của góp ý đang hoặc sắp công khai.
+      `SELECT ${LIST_COLUMNS},
+              CASE WHEN f.visibility <> 'PRIVATE' THEN
+                ARRAY(SELECT COALESCE(r.public_content, r.content)
+                        FROM responses r WHERE r.feedback_id = f.id)
+                  || COALESCE(f.public_content, f.content)
+              END AS "publicTexts"
+         FROM feedbacks f ${LIST_JOINS}
         WHERE ${condition}
         ORDER BY f.created_at DESC, f.id
         LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
@@ -337,7 +362,10 @@ export async function listAdminFeedbacks(input: Input) {
       total,
       totalPages: Math.ceil(total / pageSize),
     },
-    items: items.map((item) => toListItem(item, actor)),
+    items: items.map(({ publicTexts, ...item }) => ({
+      ...toListItem(item, actor),
+      needsCare: findSensitiveTerms(publicTexts ?? []).length > 0,
+    })),
   };
 }
 
@@ -349,10 +377,11 @@ export async function getAdminFeedbackDetail(input: Input) {
   const actor = await requireOperator(input.actorUserId);
   const unknownUser = "'Người quản trị'";
 
-  const [feedbacks, responses, history, assignments] = await Promise.all([
+  const [feedbacks, responses, history, assignments, settings] = await Promise.all([
     query<
       ListRow & {
         assignedUnitType: string | null;
+        publicContent: string | null;
         senderName: string;
         senderPhone: string;
         senderRank: string;
@@ -360,6 +389,7 @@ export async function getAdminFeedbackDetail(input: Input) {
       }
     >(
       `SELECT ${LIST_COLUMNS}, m.description, au.type AS "assignedUnitType",
+              f.public_content AS "publicContent",
               f.sender_name AS "senderName", f.sender_phone AS "senderPhone",
               f.sender_rank AS "senderRank", f.sender_unit AS "senderUnit"
          FROM feedbacks f ${LIST_JOINS} WHERE f.id = $1`,
@@ -369,7 +399,7 @@ export async function getAdminFeedbackDetail(input: Input) {
       `SELECT r.id AS "responseId", r.feedback_id AS "feedbackId",
               COALESCE(r.user_id, '') AS "adminId",
               COALESCE(u.full_name, ${unknownUser}) AS "adminName",
-              r.content, r.created_at AS "createdAt"
+              r.content, r.public_content AS "publicContent", r.created_at AS "createdAt"
          FROM responses r LEFT JOIN users u ON u.id = r.user_id
         WHERE r.feedback_id = $1 ORDER BY r.created_at, r.id`,
       [feedbackId]
@@ -395,6 +425,7 @@ export async function getAdminFeedbackDetail(input: Input) {
         WHERE a.feedback_id = $1 ORDER BY a.created_at, a.id`,
       [feedbackId]
     ),
+    getSettings(),
   ]);
 
   if (!feedbacks[0]) throw new AppError("NOT_FOUND", "Không tìm thấy góp ý.");
@@ -414,6 +445,8 @@ export async function getAdminFeedbackDetail(input: Input) {
     success: true,
     feedback: {
       ...toListItem(row, actor),
+      canPublish:
+        actor.role === "ADMIN" || !settings.requirePublishApproval,
       canAssign: actor.role === "ADMIN",
       canEscalate:
         isOpen &&

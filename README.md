@@ -38,7 +38,8 @@
 - Cập nhật trạng thái, phản hồi và quản lý việc công khai góp ý.
 - Quản lý đơn vị, tài khoản và cài đặt (chỉ ADMIN).
 - **Duyệt trước khi công khai:** STAFF bấm công khai thì góp ý chuyển sang "Chờ duyệt"; ADMIN duyệt mới hiện. Phản hồi mới của STAFF trên góp ý đang công khai cũng phải duyệt lại. ADMIN có thể tắt bước này trong Cài đặt.
-- Nhắc người duyệt khi nội dung có cụm từ giống phiên hiệu, vị trí hoặc số điện thoại. Việc nhắc là tự động nên có thể sót, vẫn cần đọc kỹ.
+- **Bản công khai riêng:** khi duyệt, hệ thống tự thay cụm từ giống phiên hiệu, vị trí, số điện thoại, email và mã tra cứu bằng `[đã ẩn]`. Người duyệt đọc, sửa thêm rồi mới xác nhận; nếu vẫn còn cụm từ như vậy thì phải tích xác nhận. Trang công khai chỉ hiện và chỉ tìm kiếm trên bản này. Cán bộ và người gửi có mã đầy đủ vẫn đọc được nguyên văn.
+- Bộ nhận diện (`src/lib/sensitive-terms.ts`) có thể bỏ sót, ví dụ tên người, quân số, vũ khí hoặc số viết bằng chữ, nên vẫn cần đọc kỹ.
 
 Trạng thái góp ý:
 
@@ -132,7 +133,7 @@ Sao chép `env.example` thành `.env.local` rồi điền:
 npm run db:migrate
 ```
 
-Nếu không chạy được lệnh, dán nội dung `db/migrations/001_init.sql` vào **SQL Editor** của Neon rồi bấm Run.
+Nếu không chạy được lệnh, mở **SQL Editor** của Neon và chạy lần lượt từng file trong `db/migrations`, theo thứ tự số.
 
 ### Bước 5: Đưa dữ liệu vào
 

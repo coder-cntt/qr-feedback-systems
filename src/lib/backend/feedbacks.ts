@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 
-import { withTransaction } from "@/lib/db";
+import { withTransaction, type Db } from "@/lib/db";
+import { findSensitiveTerms } from "@/lib/sensitive-terms";
 import {
   addStatusHistory,
   assertMax,
@@ -116,11 +117,12 @@ export async function addResponse(input: Input) {
       feedback.escalationState
     );
 
-    // Phản hồi mới của STAFF cũng phải được duyệt trước khi công khai.
+    // Phản hồi mới của STAFF, hoặc có cụm từ cần che, phải được duyệt lại
+    // trước khi hiện trên trang công khai.
     const needsReview =
       feedback.visibility === "PUBLIC" &&
-      actor.role !== "ADMIN" &&
-      requirePublishApproval;
+      ((actor.role !== "ADMIN" && requirePublishApproval) ||
+        findSensitiveTerms([content]).length > 0);
 
     const { rows } = await tx.query<{ id: string; createdAt: Date }>(
       `INSERT INTO responses (id, feedback_id, user_id, content)
@@ -138,7 +140,7 @@ export async function addResponse(input: Input) {
     return {
       success: true,
       message: needsReview
-        ? "Đã gửi phản hồi. Góp ý tạm ẩn khỏi trang công khai cho đến khi ADMIN duyệt phản hồi mới."
+        ? "Đã gửi phản hồi. Góp ý tạm ẩn khỏi trang công khai cho đến khi phản hồi mới được duyệt."
         : "Gửi phản hồi thành công.",
       responseId: rows[0].id,
       feedbackId: feedback.id,
@@ -210,9 +212,76 @@ export function updateFeedbackStatus(input: Input) {
   });
 }
 
+function readPublicText(value: unknown, label: string): string {
+  const content = text(value);
+
+  if (!content) {
+    throw new AppError("INVALID_INPUT", `${label} không được để trống.`);
+  }
+
+  assertMax(content, 5000, `${label} không được vượt quá 5000 ký tự.`);
+
+  return content;
+}
+
 /**
- * ADMIN công khai hoặc duyệt ngay. STAFF chỉ gửi đề nghị công khai,
- * trừ khi ADMIN đã tắt bước duyệt trong Cài đặt.
+ * Lưu bản công khai mà người duyệt đã đọc. Phải có đủ mọi phản hồi, để không
+ * công khai nhầm phản hồi vừa được thêm trong lúc đang duyệt.
+ */
+async function savePublicVersion(
+  tx: Db,
+  feedbackId: string,
+  input: Input
+): Promise<void> {
+  const content = readPublicText(input.publicContent, "Nội dung công khai");
+  const reviewed = new Map(
+    (Array.isArray(input.publicResponses) ? input.publicResponses : []).map(
+      (item: Input) => [
+        text(item?.responseId),
+        readPublicText(item?.content, "Phản hồi công khai"),
+      ]
+    )
+  );
+  const { rows } = await tx.query<{ id: string }>(
+    "SELECT id FROM responses WHERE feedback_id = $1",
+    [feedbackId]
+  );
+
+  if (
+    rows.length !== reviewed.size ||
+    rows.some((row) => !reviewed.has(row.id))
+  ) {
+    throw new AppError(
+      "CONFLICT",
+      "Góp ý vừa có phản hồi mới. Hãy đóng bản xem trước và duyệt lại."
+    );
+  }
+
+  const terms = findSensitiveTerms([content, ...reviewed.values()]);
+
+  if (terms.length > 0 && input.confirmSensitive !== true) {
+    throw new AppError(
+      "INVALID_INPUT",
+      `Bản công khai còn cụm từ cần xem lại: ${terms.join(", ")}. Hãy che đi hoặc xác nhận vẫn công khai.`
+    );
+  }
+
+  // Giống nguyên văn thì để NULL.
+  await tx.query(
+    "UPDATE feedbacks SET public_content = NULLIF($2, content) WHERE id = $1",
+    [feedbackId, content]
+  );
+  await tx.query(
+    `UPDATE responses r SET public_content = NULLIF(v.content, r.content)
+       FROM unnest($1::text[], $2::text[]) AS v (id, content)
+      WHERE r.id = v.id`,
+    [[...reviewed.keys()], [...reviewed.values()]]
+  );
+}
+
+/**
+ * Người được quyền công khai phải gửi kèm bản công khai đã xem lại.
+ * STAFF chỉ gửi đề nghị, trừ khi ADMIN đã tắt bước duyệt trong Cài đặt.
  */
 export async function updateFeedbackVisibility(input: Input) {
   const { isPublic } = input;
@@ -241,6 +310,10 @@ export async function updateFeedbackVisibility(input: Input) {
         : "PENDING";
     const changed = visibility !== feedback.visibility;
 
+    if (isPublic && canPublish) {
+      await savePublicVersion(tx, feedback.id, input);
+    }
+
     if (changed) {
       await tx.query(
         "UPDATE feedbacks SET visibility = $2, updated_at = now() WHERE id = $1",
@@ -249,7 +322,7 @@ export async function updateFeedbackVisibility(input: Input) {
     }
 
     const messages = {
-      PUBLIC: "Đã công khai góp ý.",
+      PUBLIC: changed ? "Đã công khai góp ý." : "Đã cập nhật bản công khai.",
       PENDING: "Đã gửi ADMIN duyệt. Góp ý chưa hiện trên trang công khai.",
       PRIVATE:
         feedback.visibility === "PENDING"

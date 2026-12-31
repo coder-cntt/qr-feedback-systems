@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { revalidateTag } from "next/cache";
 import { vi } from "vitest";
 
@@ -42,12 +42,13 @@ export async function resetDatabase() {
   process.env.DATABASE_URL = url;
   await query("DROP SCHEMA public CASCADE");
   await query("CREATE SCHEMA public");
-  await query(
-    await readFile(
-      new URL("../db/migrations/001_init.sql", import.meta.url),
-      "utf8"
-    )
-  );
+
+  const folder = new URL("../db/migrations/", import.meta.url);
+
+  for (const name of (await readdir(folder)).sort()) {
+    await query(await readFile(new URL(name, folder), "utf8"));
+  }
+
   await query(
     `INSERT INTO units (id, name, type) VALUES
        ('DV001', 'Đơn vị A', 'UNIT'), ('DV002', 'Đơn vị B', 'UNIT'),

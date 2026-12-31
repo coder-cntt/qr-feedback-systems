@@ -27,6 +27,8 @@ type FeedbackItem = {
   content: string;
   status: string;
   visibility: Visibility;
+  /** Bản công khai còn cụm từ giống phiên hiệu hoặc số liên lạc. */
+  needsCare: boolean;
   createdAt: string | null;
   updatedAt: string | null;
   respondedAt: string | null;
@@ -401,6 +403,12 @@ export default function FeedbackList({
                       {item.visibility !== "PRIVATE" && (
                         <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
                           {VISIBILITY_LABELS[item.visibility]}
+                        </span>
+                      )}
+
+                      {item.needsCare && (
+                        <span className="rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-900">
+                          ⚠ Cần đọc kỹ
                         </span>
                       )}
 

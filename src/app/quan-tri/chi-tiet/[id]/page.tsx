@@ -15,11 +15,11 @@ import {
   EscalateForm,
   RespondEscalationForm,
 } from "@/components/escalation-forms";
+import PublishPanel from "@/components/publish-panel";
 import SubmitButton from "@/components/submit-button";
 import { refreshData, useAdminData, useUnits } from "@/lib/admin-client";
 import { ESCALATION_LABELS, getDeadline } from "@/lib/deadline";
-import { findSensitiveTerms } from "@/lib/sensitive-terms";
-import { VISIBILITY_LABELS, type Visibility } from "@/lib/visibility";
+import type { Visibility } from "@/lib/visibility";
 
 type Feedback = {
   feedbackId: string;
@@ -33,10 +33,13 @@ type Feedback = {
   ownerUnitName: string;
   escalationState: string;
   dueAt: string | null;
+  canPublish: boolean;
   canAssign: boolean;
   canEscalate: boolean;
   canRespondEscalation: boolean;
   content: string;
+  // null: bản công khai giống nguyên văn.
+  publicContent: string | null;
   status: string;
   visibility: Visibility;
   createdAt: string | null;
@@ -50,6 +53,7 @@ type FeedbackResponse = {
   adminId: string;
   adminName: string;
   content: string;
+  publicContent: string | null;
   createdAt: string | null;
 };
 
@@ -97,15 +101,6 @@ const ASSIGNMENT_LABELS: Record<string, string> = {
   ACCEPT: "Phòng ban tiếp nhận",
   RETURN: "Phòng ban trả lại",
   ASSIGN: "ADMIN chuyển",
-};
-
-const VISIBILITY_NOTES: Record<Visibility, string> = {
-  PRIVATE:
-    "Chỉ cán bộ xem được. Khi đã giải quyết hoặc từ chối, người gửi vẫn đọc được phản hồi bằng mã tra cứu có đuôi ngẫu nhiên.",
-  PENDING:
-    "Đơn vị đề nghị công khai và đang chờ ADMIN duyệt. Trang công khai chưa hiện góp ý này.",
-  PUBLIC:
-    "Góp ý và toàn bộ phản hồi hiện trên trang công khai khi đã giải quyết.",
 };
 
 function getReadOnlyMessage(feedback: Feedback) {
@@ -184,7 +179,6 @@ export default function FeedbackDetailPage() {
   const [selectedStatus, setNewStatus] = useState<string | null>(null);
   const newStatus = selectedStatus ?? feedback?.status ?? "NEW";
 
-  const [visibilitySubmitting, setVisibilitySubmitting] = useState(false);
   async function handleUnitChanged(message: string) {
     await refreshData();
     setEscalating(false);
@@ -306,7 +300,7 @@ export default function FeedbackDetailPage() {
         showSnackbar(done + errors.join(" "), "error");
       } else if (needsReview) {
         showSnackbar(
-          "Đã gửi phản hồi. Góp ý tạm ẩn khỏi trang công khai cho đến khi ADMIN duyệt."
+          "Đã gửi phản hồi. Góp ý tạm ẩn khỏi trang công khai cho đến khi phản hồi mới được duyệt."
         );
       } else if (statusUpdated) {
         showSnackbar(
@@ -328,45 +322,6 @@ export default function FeedbackDetailPage() {
     );
   }
 
-  async function handleChangeVisibility(isPublic: boolean) {
-    if (!feedback || visibilitySubmitting) return;
-
-    setVisibilitySubmitting(true);
-
-    try {
-      const response = await fetch(
-        `/api/admin/feedback/${encodeURIComponent(feedbackId)}/visibility`,
-        {
-          method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({ isPublic }),
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Không thể thay đổi trạng thái công khai."
-        );
-      }
-
-      await refreshData();
-      showSnackbar(result.message);
-    } catch (err) {
-      showSnackbar(
-        err instanceof Error
-          ? err.message
-          : "Đã xảy ra lỗi khi thay đổi trạng thái công khai.",
-        "error"
-      );
-    } finally {
-      setVisibilitySubmitting(false);
-    }
-  }
-
   if (!feedback) {
     return (
       <div className="rounded-xl border border-slate-200 bg-white p-6">
@@ -385,13 +340,6 @@ export default function FeedbackDetailPage() {
   }
 
   const deadline = getDeadline(feedback.dueAt);
-  // Chỉ ADMIN mới có quyền chuyển đơn vị.
-  const isAdmin = feedback.canAssign;
-  const sensitiveTerms = findSensitiveTerms([
-    feedback.content,
-    ...responses.map((item) => item.content),
-  ]);
-
   return (
     <div className="space-y-6">
       {/* Tiêu đề */}
@@ -534,68 +482,12 @@ export default function FeedbackDetailPage() {
             </div>
           </div>
 
-          <div className="mt-6 space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
-            <div>
-              <p className="text-sm font-semibold text-slate-700">
-                Trạng thái công khai: {VISIBILITY_LABELS[feedback.visibility]}
-              </p>
-
-              <p className="mt-1 text-sm text-slate-600">
-                {VISIBILITY_NOTES[feedback.visibility]}
-              </p>
-            </div>
-
-            {feedback.canProcess &&
-              feedback.visibility !== "PUBLIC" &&
-              sensitiveTerms.length > 0 && (
-                <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                  <strong>Cần đọc kỹ trước khi công khai.</strong> Nội dung hoặc
-                  phản hồi có cụm từ giống phiên hiệu, vị trí hay số liên lạc:{" "}
-                  {sensitiveTerms.join(", ")}.
-                </p>
-              )}
-
-            {feedback.canProcess && (
-              <SubmitButton
-                type="button"
-                onClick={() =>
-                  handleChangeVisibility(
-                    isAdmin
-                      ? feedback.visibility !== "PUBLIC"
-                      : feedback.visibility === "PRIVATE"
-                  )
-                }
-                pending={visibilitySubmitting}
-                pendingText="Đang cập nhật..."
-                className={`min-h-11 w-full rounded-lg px-5 py-2.5 text-sm font-bold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${
-                  feedback.visibility === "PUBLIC" ||
-                  (!isAdmin && feedback.visibility === "PENDING")
-                    ? "bg-amber-700 hover:bg-amber-800"
-                    : "bg-emerald-700 hover:bg-emerald-800"
-                }`}
-              >
-                {feedback.visibility === "PUBLIC"
-                  ? "Chuyển về riêng tư"
-                  : feedback.visibility === "PENDING"
-                    ? isAdmin
-                      ? "Duyệt công khai"
-                      : "Hủy đề nghị công khai"
-                    : "Công khai góp ý"}
-              </SubmitButton>
-            )}
-
-            {isAdmin &&
-              feedback.visibility === "PENDING" &&
-              !visibilitySubmitting && (
-                <button
-                  type="button"
-                  onClick={() => handleChangeVisibility(false)}
-                  className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:ml-3 sm:w-auto"
-                >
-                  Không công khai
-                </button>
-              )}
-          </div>
+          <PublishPanel
+            key={feedback.feedbackId}
+            feedback={feedback}
+            responses={responses}
+            onChanged={showSnackbar}
+          />
         </div>
       </section>
 

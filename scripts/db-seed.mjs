@@ -44,6 +44,7 @@ const FEEDBACKS = [
   [2, "Quạt trần nhà ăn hỏng 3 chiếc.", "RESOLVED", "PUBLIC", 12, "Đã lắp mới 3 quạt trần."],
   [3, "Đề nghị cắt tỉa cây gần đường dây điện.", "RESOLVED", "PUBLIC", 10, "Đã cắt tỉa toàn bộ cây trong khu vực."],
   [1, "Đề nghị thêm sách mới cho phòng đọc.", "RESOLVED", "PENDING", 8, "Đã bổ sung 50 đầu sách."],
+  [2, "Bàn ăn số 5 gãy chân, cần gọi 0900 000 000 gặp đại đội 3.", "RESOLVED", "PENDING", 5, "Đã sửa bàn cho c3."],
   [4, "Đèn hành lang tầng 2 không sáng.", "RESOLVED", "PRIVATE", 7, "Đã thay bóng đèn."],
   [1, "Nước uống buổi trưa hay hết sớm.", "NEW", "PRIVATE", 1],
   [2, "Đề nghị đổi thực đơn cuối tuần.", "IN_PROGRESS", "PRIVATE", 3],

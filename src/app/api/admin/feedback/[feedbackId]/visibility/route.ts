@@ -81,7 +81,8 @@ export async function PATCH(
       return jsonError("Dữ liệu cập nhật không hợp lệ.", 400);
     }
 
-    const isPublic = (body as Record<string, unknown>).isPublic;
+    const { isPublic, publicContent, publicResponses, confirmSensitive } =
+      body as Record<string, unknown>;
 
     if (typeof isPublic !== "boolean") {
       return jsonError("Trạng thái công khai không hợp lệ.", 400);
@@ -93,6 +94,9 @@ export async function PATCH(
       {
         feedbackId: normalizedFeedbackId,
         isPublic,
+        publicContent,
+        publicResponses,
+        confirmSensitive,
         actorUserId: user.userId,
       }
     );

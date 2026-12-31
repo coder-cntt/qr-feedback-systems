@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { closePool, query } from "@/lib/db";
-import { findSensitiveTerms } from "@/lib/sensitive-terms";
+import { findSensitiveTerms, hideSensitiveTerms } from "@/lib/sensitive-terms";
 import { getSessionActor } from "@/lib/backend/users";
 import { listActiveMailboxes } from "@/lib/backend/mailboxes";
 import {
@@ -310,12 +310,31 @@ describe("kiến nghị cấp trên", () => {
 });
 
 describe("duyệt trước khi công khai", () => {
-  const publish = (
+  /** Người duyệt đọc rồi gửi lại đủ nội dung và mọi phản hồi. */
+  const publish = async (
     feedbackId: string,
     actorUserId: string,
-    isPublic = true
-  ) =>
-    call("updateFeedbackVisibility", { feedbackId, isPublic, actorUserId });
+    changes: object = {}
+  ) => {
+    const { feedback, responses } = await call("getAdminFeedbackDetail", {
+      feedbackId,
+      actorUserId,
+    });
+
+    return call("updateFeedbackVisibility", {
+      feedbackId,
+      isPublic: true,
+      publicContent: (feedback as { content: string }).content,
+      publicResponses: responses,
+      actorUserId,
+      ...changes,
+    });
+  };
+  const publicItems = async (keyword = "") =>
+    (await call("listPublicResolvedFeedbacks", { keyword })).items as {
+      content: string;
+      responses: { content: string }[];
+    }[];
 
   it("STAFF chỉ đề nghị, ADMIN duyệt mới hiện", async () => {
     const id = await send();
@@ -351,6 +370,106 @@ describe("duyệt trước khi công khai", () => {
     expect(await reply("admin")).toMatchObject({ needsReview: false });
     expect(await publicTotal()).toBe(1);
     expect(await reply("a")).toMatchObject({ needsReview: true });
+    expect(await publicTotal()).toBe(0);
+  });
+
+  it("chỉ hiện bản đã che, nguyên văn không đổi", async () => {
+    const original = "Quạt hỏng, gọi 0900 000 000";
+    const id = await send("BOX0001", original);
+    await call("addResponse", {
+      feedbackId: id,
+      content: "Đã thay cho c3",
+      actorUserId: "a",
+    });
+    await resolve(id);
+
+    // Còn cụm từ mà chưa xác nhận thì không cho công khai.
+    expect(await publish(id, "admin")).toMatchObject({
+      success: false,
+      message: expect.stringContaining("0900 000 000"),
+    });
+    expect(await publicTotal()).toBe(0);
+
+    const { responses } = await call("getAdminFeedbackDetail", {
+      feedbackId: id,
+      actorUserId: "admin",
+    });
+    const [{ responseId }] = responses as { responseId: string }[];
+    expect(
+      await publish(id, "admin", {
+        publicContent: hideSensitiveTerms(original),
+        publicResponses: [{ responseId, content: "Đã thay cho [đã ẩn]" }],
+      })
+    ).toMatchObject({ visibility: "PUBLIC" });
+
+    const [item] = await publicItems();
+    expect(item.content).toBe("Quạt hỏng, gọi [đã ẩn]");
+    expect(item.responses[0].content).toBe("Đã thay cho [đã ẩn]");
+    // Không dò được phần đã che bằng ô tìm kiếm.
+    expect(await publicItems("0900")).toHaveLength(0);
+    // Người gửi có mã đầy đủ và cán bộ vẫn đọc được nguyên văn.
+    expect((await lookup(id)).content).toBe(original);
+    expect(await detail(id)).toMatchObject({
+      content: original,
+      publicContent: "Quạt hỏng, gọi [đã ẩn]",
+    });
+
+    // Mã cũ không có đuôi bí mật chỉ đọc được bản đã che.
+    await query("UPDATE feedbacks SET has_secret = false");
+    expect(JSON.stringify(await lookup(id))).not.toMatch(/0900|c3/);
+  });
+
+  it("xác nhận thì công khai được nguyên văn và danh sách có nhãn", async () => {
+    const id = await send("BOX0001", "Quạt của c3 hỏng");
+    await resolve(id);
+    const needsCare = async () =>
+      (
+        (await call("listAdminFeedbacks", { actorUserId: "admin" })).items as {
+          needsCare: boolean;
+        }[]
+      )[0].needsCare;
+
+    expect(await needsCare()).toBe(false);
+    await publish(id, "a");
+    expect(await needsCare()).toBe(true);
+    expect(
+      await publish(id, "admin", { confirmSensitive: true })
+    ).toMatchObject({ success: true });
+    expect(await needsCare()).toBe(true);
+    await publish(id, "admin", { publicContent: "Quạt hỏng" });
+    expect(await needsCare()).toBe(false);
+  });
+
+  it("có phản hồi mới trong lúc duyệt thì phải duyệt lại", async () => {
+    const id = await send();
+    await resolve(id);
+    await call("addResponse", {
+      feedbackId: id,
+      content: "Vừa thêm",
+      actorUserId: "a",
+    });
+
+    expect(await publish(id, "admin", { publicResponses: [] })).toMatchObject({
+      errorCode: "CONFLICT",
+    });
+    expect(await publish(id, "admin", { publicContent: " " })).toMatchObject({
+      errorCode: "INVALID_INPUT",
+    });
+    expect(await publicTotal()).toBe(0);
+  });
+
+  it("phản hồi mới của ADMIN có số điện thoại thì tạm ẩn để xem lại", async () => {
+    const id = await send();
+    await resolve(id);
+    await publish(id, "admin");
+
+    expect(
+      await call("addResponse", {
+        feedbackId: id,
+        content: "Gọi 0900 000 000",
+        actorUserId: "admin",
+      })
+    ).toMatchObject({ needsReview: true });
     expect(await publicTotal()).toBe(0);
   });
 
@@ -533,14 +652,31 @@ describe("giới hạn lượt gửi", () => {
   });
 });
 
-describe("nhắc cụm từ cần đọc kỹ", () => {
+describe("nhận diện và che cụm từ", () => {
   it.each([
-    ["Tiểu đoàn 14 cần quạt", ["Tiểu đoàn 14"]],
-    ["Nhà ăn c3d1 hỏng đèn", ["c3d1"]],
-    ["Gọi 0912 345 678 nhé", ["0912 345 678"]],
-    ["Vòi nước tầng 2 hỏng 3 cái, cần 50 ghế", []],
-    ["Đại đội rất nhiệt tình", []],
+    ["Tiểu đoàn 14 cần quạt", "[đã ẩn] cần quạt"],
+    ["dai doi 3, tieu doan so 9 thieu nuoc", "[đã ẩn], [đã ẩn] thieu nuoc"],
+    ["TĐ 14 và ĐĐ3 thiếu nước", "[đã ẩn] và [đã ẩn] thiếu nước"],
+    ["Nhà ăn c3d1 hỏng đèn", "Nhà ăn [đã ẩn] hỏng đèn"],
+    ["Gọi 0912 345 678 nhé", "Gọi [đã ẩn] nhé"],
+    ["Gọi +84 912.345.678", "Gọi [đã ẩn]"],
+    ["Máy bàn 028 3822 1234.", "Máy bàn [đã ẩn]."],
+    ["Thư về nam.a@example.com", "Thư về [đã ẩn]"],
+    ["Mã SD330-BOX0001-000001-K7QM4XTP của tôi", "Mã [đã ẩn] của tôi"],
+    ["Ở 10.0451, 105.7469", "Ở [đã ẩn]"],
   ])("%s", (content, expected) => {
-    expect(findSensitiveTerms([content])).toEqual(expected);
+    expect(hideSensitiveTerms(content)).toBe(expected);
+    // Gõ dấu tách rời cũng phải nhận ra.
+    expect(hideSensitiveTerms(content.normalize("NFD"))).toBe(expected);
+    expect(findSensitiveTerms([expected])).toEqual([]);
+  });
+
+  it.each([
+    "Vòi nước tầng 2 hỏng 3 cái, cần 50 ghế, giá 500.000 đ",
+    "Đại đội rất nhiệt tình",
+    "Phòng A1 và nhà B2 cần vitamin B12",
+    "Nên sd 3 quạt, theo QĐ 14 ngày 01/12/2026 lúc 09:30",
+  ])("không che nhầm: %s", (content) => {
+    expect(hideSensitiveTerms(content)).toBe(content);
   });
 });
