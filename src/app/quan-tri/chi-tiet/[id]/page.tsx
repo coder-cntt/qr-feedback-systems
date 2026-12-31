@@ -529,7 +529,7 @@ export default function FeedbackDetailPage() {
               <p className="mt-1 text-sm text-slate-600">
                 {feedback.isPublic
                   ? "Góp ý và toàn bộ phản hồi đang được công khai."
-                  : "Góp ý và toàn bộ phản hồi đang ở chế độ riêng tư."}
+                  : "Góp ý đang ở chế độ riêng tư. Khi đã giải quyết hoặc từ chối, người gửi vẫn đọc được phản hồi bằng mã tra cứu mới (có đuôi ngẫu nhiên)."}
               </p>
             </div>
 

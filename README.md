@@ -18,8 +18,9 @@
 - Xem các hòm thư đang hoạt động.
 - Gửi ý kiến đóng góp qua biểu mẫu hoặc đường dẫn từ mã QR.
 - Nhận mã `FeedbackID` để tra cứu tiến độ.
-- Tra cứu trạng thái xử lý bằng `FeedbackID`.
-- Chỉ xem được nội dung góp ý và phản hồi khi góp ý đã `RESOLVED` và được công khai; góp ý chưa công khai chỉ hiển thị mã, hòm thư, trạng thái và thời gian.
+- Tra cứu trạng thái xử lý bằng `FeedbackID`, dạng `SD330-BOX0001-000001-K7QM4XTP`. Tám ký tự cuối là ngẫu nhiên để người khác không đoán được mã.
+- Xem được nội dung và phản hồi khi góp ý đã `RESOLVED` hoặc `REJECTED`, kể cả khi không công khai. Khi đang xử lý, chỉ hiển thị mã, hòm thư, trạng thái và thời gian.
+- Mã cũ không có đuôi ngẫu nhiên vẫn tra cứu được trạng thái, nhưng chỉ hiển thị nội dung và phản hồi khi góp ý đã `RESOLVED` và được công khai.
 
 ### Người xem góp ý công khai
 - Xem danh sách góp ý đã được giải quyết và được đánh dấu công khai.
@@ -246,7 +247,7 @@ Truy cập trang đăng nhập tại `/dang-nhap`. Khu vực quản trị nằm 
 |---|---|
 | `/` | Trang chủ |
 | `/gop-y/[mailboxId]` | Gửi ý kiến tới một hòm thư, ví dụ `/gop-y/BOX0001` (đường dẫn trong mã QR) |
-| `/tra-cuu` | Tra cứu trạng thái góp ý bằng FeedbackID |
+| `/tra-cuu` | Tra cứu trạng thái và phản hồi bằng FeedbackID |
 | `/dang-nhap` | Đăng nhập quản trị |
 | `/quan-tri` | Tổng quan quản trị |
 | `/quan-tri/danh-sach` | Danh sách góp ý |

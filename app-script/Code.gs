@@ -126,6 +126,60 @@ function isFeedbackPublic_(status, isPublic) {
 }
 
 
+// Bỏ các ký tự dễ nhầm: 0, 1, I, L, O.
+const SECRET_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+const SECRET_LENGTH = 8;
+
+
+/**
+ * Tạo đuôi ngẫu nhiên cho mã góp ý.
+ * Dùng UUID ngẫu nhiên thay cho Math.random() vì mã này
+ * cho phép đọc góp ý chưa công khai.
+ */
+function createFeedbackSecret_() {
+  let secret = "";
+
+  while (secret.length < SECRET_LENGTH) {
+    Utilities.computeDigest(
+      Utilities.DigestAlgorithm.SHA_256,
+      Utilities.getUuid() + Utilities.getUuid()
+    ).forEach(byte => {
+      const index = byte & 31;
+
+      if (
+        index < SECRET_ALPHABET.length &&
+        secret.length < SECRET_LENGTH
+      ) {
+        secret += SECRET_ALPHABET.charAt(index);
+      }
+    });
+  }
+
+  return secret;
+}
+
+
+/**
+ * Tách mã SD330-[MailboxID]-[Số thứ tự](-[Đuôi ngẫu nhiên]).
+ * Mã cũ không có đuôi nên có thể đoán được: hasSecret = false.
+ * Trả null nếu mã không thuộc hòm thư này.
+ */
+function parseFeedbackId_(feedbackId, mailboxId) {
+  const prefix = "SD330-" + mailboxId + "-";
+  const id = String(feedbackId || "").trim();
+
+  if (!id.startsWith(prefix)) return null;
+
+  const match = id.substring(prefix.length).match(
+    new RegExp("^(\\d+)(-[" + SECRET_ALPHABET + "]{" + SECRET_LENGTH + "})?$")
+  );
+
+  return match
+    ? { sequence: Number(match[1]), hasSecret: Boolean(match[2]) }
+    : null;
+}
+
+
 /**
  * Phiên bản cache của danh sách công khai.
  * Đổi phiên bản để các kết quả cũ không còn được sử dụng.
@@ -797,8 +851,6 @@ function createFeedback(input) {
         .getRange(2, mailboxIdIndex + 1, lastRow - 1, 1)
         .getValues();
 
-      const prefix = "SD330-" + mailboxId + "-";
-
       for (let i = 0; i < existingFeedbackIds.length; i++) {
         const existingMailboxId = String(
           existingMailboxIds[i][0] || ""
@@ -808,21 +860,15 @@ function createFeedback(input) {
           existingFeedbackIds[i][0] || ""
         ).trim();
 
-        if (
-          existingMailboxId === mailboxId &&
-          existingFeedbackId.startsWith(prefix)
-        ) {
-          const suffix = existingFeedbackId.substring(prefix.length);
+        if (existingMailboxId === mailboxId) {
+          const parsed = parseFeedbackId_(existingFeedbackId, mailboxId);
 
-          if (/^\d+$/.test(suffix)) {
-            const sequence = Number(suffix);
-
-            if (
-              Number.isSafeInteger(sequence) &&
-              sequence > maxExistingSequence
-            ) {
-              maxExistingSequence = sequence;
-            }
+          if (
+            parsed &&
+            Number.isSafeInteger(parsed.sequence) &&
+            parsed.sequence > maxExistingSequence
+          ) {
+            maxExistingSequence = parsed.sequence;
           }
         }
       }
@@ -840,12 +886,14 @@ function createFeedback(input) {
       throw new Error("Số thứ tự ý kiến đã vượt giới hạn.");
     }
 
-    // Tạo mã theo quy tắc SD330-[MailboxID]-[Sequence]
+    // Tạo mã theo quy tắc SD330-[MailboxID]-[Sequence]-[Đuôi ngẫu nhiên]
     feedbackId =
       "SD330-" +
       mailboxId +
       "-" +
-      String(nextSequence).padStart(6, "0");
+      String(nextSequence).padStart(6, "0") +
+      "-" +
+      createFeedbackSecret_();
 
     now = new Date();
 
@@ -1207,15 +1255,17 @@ function toISOStringOrNull(value) {
 }
 
 /**
- * Tra cứu góp ý bằng mã tra cứu bí mật.
+ * Tra cứu góp ý bằng FeedbackID.
  *
- * Input:
- * trackingCode: mã tra cứu gốc người gửi nhận được.
+ * Nội dung và phản hồi chỉ được trả khi:
+ * - góp ý đã công khai; hoặc
+ * - mã có đuôi ngẫu nhiên và góp ý đã xử lý xong
+ *   (RESOLVED hoặc REJECTED).
  */
 
 function getFeedbackById(feedbackId) {
   // 1. Kiểm tra FeedbackID
-  const code = String(feedbackId || "").trim().toUpperCase();
+  const code = String(feedbackId || "").replace(/\s+/g, "").toUpperCase();
 
   if (!code) {
     throw apiError_("INVALID_INPUT", "Vui lòng nhập FeedbackID.");
@@ -1302,12 +1352,24 @@ function getFeedbackById(feedbackId) {
     feedbackRow[feedbackIndex.FeedbackID]
   ).trim();
 
-  // Góp ý chưa công khai: chỉ trả tiến độ xử lý,
-  // không trả nội dung góp ý và phản hồi.
-  if (!isFeedbackPublic_(
+  const isPublic = isFeedbackPublic_(
     feedbackRow[feedbackIndex.Status],
     feedbackRow[feedbackIndex.IsPublic]
-  )) {
+  );
+
+  const parsedId = parseFeedbackId_(
+    foundFeedbackId,
+    String(feedbackRow[feedbackIndex.MailboxID] || "").trim()
+  );
+
+  const hasSecret = Boolean(parsedId && parsedId.hasSecret);
+
+  const canViewContent = isPublic || (
+    hasSecret && !isOpenStatus_(feedbackRow[feedbackIndex.Status])
+  );
+
+  // Chưa được xem nội dung: chỉ trả tiến độ xử lý.
+  if (!canViewContent) {
     return {
       success: true,
       feedback: {
@@ -1316,6 +1378,8 @@ function getFeedbackById(feedbackId) {
           feedbackRow[feedbackIndex.MailboxID] || ""
         ),
         isPublic: false,
+        hasSecret: hasSecret,
+        canViewContent: false,
         content: "",
         status: String(
           feedbackRow[feedbackIndex.Status] || ""
@@ -1399,7 +1463,9 @@ function getFeedbackById(feedbackId) {
       mailboxId: String(
         feedbackRow[feedbackIndex.MailboxID] || ""
       ),
-      isPublic: true,
+      isPublic: isPublic,
+      hasSecret: hasSecret,
+      canViewContent: true,
       content: String(
         feedbackRow[feedbackIndex.Content] || ""
       ),

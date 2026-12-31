@@ -13,6 +13,8 @@ type LookupResult = {
     feedbackId: string;
     mailboxId: string;
     isPublic?: boolean;
+    hasSecret?: boolean;
+    canViewContent?: boolean;
     content: string;
     status: string;
     createdAt: string | null;
@@ -195,18 +197,22 @@ export async function POST(request: Request) {
       );
     }
 
-    // Chỉ trả nội dung và phản hồi khi Apps Script xác nhận
-    // góp ý đã công khai.
+    // Chỉ trả nội dung và phản hồi khi Apps Script xác nhận góp ý
+    // đã công khai, hoặc đã xử lý xong và mã có đuôi ngẫu nhiên.
     const isPublic = result.feedback.isPublic === true;
+    const canViewContent =
+      isPublic || result.feedback.canViewContent === true;
 
     return NextResponse.json({
       success: true,
       feedback: {
         ...result.feedback,
         isPublic,
-        content: isPublic ? result.feedback.content : "",
-        respondedAt: isPublic ? result.feedback.respondedAt : null,
-        responses: isPublic ? result.feedback.responses : [],
+        hasSecret: result.feedback.hasSecret === true,
+        canViewContent,
+        content: canViewContent ? result.feedback.content : "",
+        respondedAt: canViewContent ? result.feedback.respondedAt : null,
+        responses: canViewContent ? result.feedback.responses : [],
       },
     });
   } catch (error) {

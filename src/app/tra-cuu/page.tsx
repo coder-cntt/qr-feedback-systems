@@ -11,6 +11,8 @@ type FeedbackLookup = {
   feedbackId: string;
   mailboxId: string;
   isPublic: boolean;
+  hasSecret: boolean;
+  canViewContent: boolean;
   content: string;
   status: string;
   createdAt: string | null;
@@ -103,8 +105,8 @@ export default function LookupPage() {
 
         <p className="mt-2 text-sm leading-6 text-slate-600">
           Nhập mã tra cứu được cấp sau khi gửi ý kiến để theo dõi
-          trạng thái xử lý. Nội dung và phản hồi chỉ hiển thị khi
-          ý kiến đã được giải quyết và công khai.
+          trạng thái. Khi ý kiến được xử lý xong, bạn sẽ xem được
+          nội dung và phản hồi tại đây.
         </p>
 
         <form onSubmit={handleLookup} className="mt-5 space-y-3">
@@ -125,7 +127,7 @@ export default function LookupPage() {
               value={feedbackId}
               onChange={(event) => setFeedbackId(event.target.value)}
               maxLength={200}
-              placeholder="Ví dụ: SD330-HT001-000001"
+              placeholder="Ví dụ: SD330-BOX0001-000001-K7QM4XTP"
               className="public-input"
             />
           </div>
@@ -192,7 +194,14 @@ export default function LookupPage() {
                 </div>
               </div>
 
-              {feedback.isPublic ? (
+              {feedback.canViewContent && !feedback.isPublic && (
+                <p className="mt-5 rounded-lg border border-[#DCE4C8] bg-[#F5F7EF] p-4 text-sm leading-6 text-[#35451A]">
+                  Ý kiến này không công khai. Bạn xem được nhờ có mã tra
+                  cứu, vì vậy đừng chia sẻ mã cho người khác.
+                </p>
+              )}
+
+              {feedback.canViewContent ? (
                 <div className="public-feedback-content mt-5">
                   <p className="text-sm font-medium text-slate-600">
                     Nội dung góp ý
@@ -204,14 +213,15 @@ export default function LookupPage() {
                 </div>
               ) : (
                 <p className="mt-5 rounded-lg bg-slate-50 p-4 text-sm leading-6 text-slate-600">
-                  Ý kiến này chưa được công khai nên hệ thống chỉ hiển thị
-                  trạng thái xử lý.
+                  {feedback.hasSecret
+                    ? "Ý kiến đang được xử lý. Nội dung và phản hồi sẽ hiển thị tại đây khi xử lý xong."
+                    : "Mã này được cấp theo mẫu cũ nên chỉ hiển thị nội dung và phản hồi khi ý kiến đã được giải quyết và công khai."}
                 </p>
               )}
             </div>
           </section>
 
-          {feedback.isPublic && (
+          {feedback.canViewContent && (
             <section className="public-panel">
               <div className="public-panel-heading">
                 <h2 className="text-xl font-extrabold text-emerald-900">
@@ -221,7 +231,7 @@ export default function LookupPage() {
 
               {feedback.responses.length === 0 ? (
                 <p className="m-4 rounded-lg bg-slate-50 p-4 text-sm text-slate-600 sm:m-6">
-                  Chưa có phản hồi. Vui lòng quay lại kiểm tra sau.
+                  Đơn vị chưa gửi phản hồi cho ý kiến này.
                 </p>
               ) : (
                 <div className="space-y-4 p-4 sm:p-6">
