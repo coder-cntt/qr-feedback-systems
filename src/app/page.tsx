@@ -9,6 +9,7 @@ type Mailbox = {
   name: string;
   description: string;
   location: string;
+  unitName?: string;
 };
 
 export default function HomePage() {

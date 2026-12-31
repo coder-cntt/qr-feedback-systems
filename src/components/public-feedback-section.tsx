@@ -10,6 +10,8 @@ type Mailbox = {
   name: string;
   description?: string;
   location?: string;
+  // Đơn vị phụ trách; rỗng khi hòm thư chưa được gán.
+  unitName?: string;
 };
 
 type PublicFeedback = {
@@ -206,10 +208,8 @@ function usePublicFeedback(
 
 function FeedbackCard({
   item,
-  showLocation,
 }: {
   item: PublicFeedback;
-  showLocation?: boolean;
 }) {
   const [showAll, setShowAll] = useState(false);
 
@@ -223,10 +223,6 @@ function FeedbackCard({
 
   return (
     <article className="min-w-0 rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
-      {showLocation && item.location && (
-        <p className="mb-2 break-words text-xs text-slate-600">{item.location}</p>
-      )}
-
       <div className="border-l-4 border-blue-500 pl-3">
         <ExpandableText text={item.content} lines={3} />
       </div>
@@ -265,6 +261,23 @@ function FeedbackCard({
         Giải quyết {formatDate(item.resolvedAt)}
       </p>
     </article>
+  );
+}
+
+/** Đơn vị phụ trách và địa điểm đặt hòm thư, trên cùng một dòng. */
+function MailboxPlace({ mailbox }: { mailbox: Mailbox }) {
+  if (!mailbox.unitName && !mailbox.location) return null;
+
+  return (
+    <p className="break-words text-sm text-slate-600">
+      {mailbox.unitName && (
+        <strong className="font-semibold text-primary">
+          {mailbox.unitName}
+        </strong>
+      )}
+      {mailbox.unitName && mailbox.location && " · "}
+      {mailbox.location}
+    </p>
   );
 }
 
@@ -310,9 +323,7 @@ function MailboxColumn({
           )}
         </div>
 
-        {mailbox.location && (
-          <p className="break-words text-xs text-slate-600">{mailbox.location}</p>
-        )}
+        <MailboxPlace mailbox={mailbox} />
       </div>
 
       {loading && <StatusBox>Đang tải...</StatusBox>}
@@ -368,9 +379,12 @@ function MailboxDetail({
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="min-w-0 break-words text-lg font-bold text-slate-900">
-          {formatMailboxName(mailbox.name)}
-        </h3>
+        <div className="min-w-0">
+          <h3 className="break-words text-lg font-bold text-slate-900">
+            {formatMailboxName(mailbox.name)}
+          </h3>
+          <MailboxPlace mailbox={mailbox} />
+        </div>
 
         <button
           type="button"
@@ -389,7 +403,7 @@ function MailboxDetail({
 
       <div className="grid items-start gap-3 md:grid-cols-2">
         {items.map((item, index) => (
-          <FeedbackCard key={`${page}-${item.createdAt}-${index}`} item={item} showLocation />
+          <FeedbackCard key={`${page}-${item.createdAt}-${index}`} item={item} />
         ))}
       </div>
 
@@ -470,7 +484,7 @@ export default function PublicFeedbackSection({
 
         <form
           onSubmit={handleSearch}
-          className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:grid-cols-[1fr_260px_auto]"
+          className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:grid-cols-[1fr_260px_auto] lg:grid-cols-[1fr_400px_auto]"
         >
           <input
             type="search"
@@ -490,7 +504,9 @@ export default function PublicFeedbackSection({
             <option value="">Tất cả hòm thư</option>
             {mailboxes.map((mailbox) => (
               <option key={mailbox.mailboxId} value={mailbox.mailboxId}>
-                {mailbox.name}
+                {mailbox.unitName
+                  ? `${mailbox.name} (${mailbox.unitName})`
+                  : mailbox.name}
               </option>
             ))}
           </select>

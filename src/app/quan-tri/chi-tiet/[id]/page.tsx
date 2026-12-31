@@ -16,6 +16,7 @@ import {
   EscalateForm,
   RespondEscalationForm,
 } from "@/components/escalation-forms";
+import SubmitButton from "@/components/submit-button";
 import { useUnits } from "@/lib/admin-client";
 import { ESCALATION_LABELS, getDeadline } from "@/lib/deadline";
 
@@ -227,7 +228,7 @@ export default function FeedbackDetailPage() {
   ) {
     event.preventDefault();
 
-    if (!feedback) return;
+    if (!feedback || submitting) return;
 
     const content = newResponse.trim();
     const isStatusChanged = newStatus !== feedback.status;
@@ -578,22 +579,19 @@ export default function FeedbackDetailPage() {
             </div>
 
             {feedback.canProcess && (
-            <button
+            <SubmitButton
               type="button"
               onClick={handleToggleVisibility}
-              disabled={visibilitySubmitting}
+              pending={visibilitySubmitting}
+              pendingText="Đang cập nhật..."
               className={`min-h-11 w-full rounded-lg px-5 py-2.5 text-sm font-bold text-white shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto ${
                 feedback.isPublic
                   ? "bg-amber-700 hover:bg-amber-800"
                   : "bg-emerald-700 hover:bg-emerald-800"
               }`}
             >
-              {visibilitySubmitting
-                ? "Đang cập nhật..."
-                : feedback.isPublic
-                  ? "Chuyển về riêng tư"
-                  : "Công khai góp ý"}
-            </button>
+              {feedback.isPublic ? "Chuyển về riêng tư" : "Công khai góp ý"}
+            </SubmitButton>
             )}
           </div>
         </div>
@@ -796,16 +794,17 @@ export default function FeedbackDetailPage() {
           )}
 
           {/* Nút cập nhật duy nhất */}
-          <button
+          <SubmitButton
             type="submit"
+            pending={submitting}
+            pendingText="Đang cập nhật..."
             disabled={
-              submitting ||
-              (newStatus === feedback.status && !newResponse.trim())
+              newStatus === feedback.status && !newResponse.trim()
             }
             className="w-full rounded-lg bg-[#4B5320] px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#35451A] disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
-            {submitting ? "Đang cập nhật..." : "Cập nhật"}
-          </button>
+            Cập nhật
+          </SubmitButton>
         </form>
       </div>
     </section>

@@ -9,6 +9,7 @@ type Mailbox = {
   name: string;
   description: string;
   location: string;
+  unitName?: string;
 };
 
 export async function GET(request: Request) {

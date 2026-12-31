@@ -6,6 +6,7 @@ import {
   getFeedbackStatusClass,
   getFeedbackStatusLabel,
 } from "@/lib/feedback-status";
+import SubmitButton from "@/components/submit-button";
 
 type FeedbackLookup = {
   feedbackId: string;
@@ -54,6 +55,8 @@ export default function LookupPage() {
 
   async function handleLookup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (loading) return;
 
     setError("");
     setFeedback(null);
@@ -138,13 +141,14 @@ export default function LookupPage() {
             </div>
           )}
 
-          <button
+          <SubmitButton
             type="submit"
-            disabled={loading}
+            pending={loading}
+            pendingText="Đang tra cứu..."
             className="public-btn-primary"
           >
-            {loading ? "Đang tra cứu..." : "Tra cứu"}
-          </button>
+            Tra cứu
+          </SubmitButton>
         </form>
       </div>
 

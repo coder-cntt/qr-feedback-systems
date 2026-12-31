@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import SubmitButton from "@/components/submit-button";
 import {
   getErrorMessage,
   requestJson,
@@ -43,7 +44,7 @@ export default function AdminUnitsManager() {
 
       resetForm();
       setMessage(result.message || "Đã lưu đơn vị.");
-      reload();
+      await reload();
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -53,6 +54,8 @@ export default function AdminUnitsManager() {
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    if (submitting) return;
 
     void (editing
       ? save("PATCH", {
@@ -170,22 +173,20 @@ export default function AdminUnitsManager() {
           </div>
 
           <div className="flex flex-wrap gap-3 sm:col-span-2">
-            <button
+            <SubmitButton
               type="submit"
-              disabled={submitting}
+              pending={submitting}
+              pendingText="Đang lưu..."
               className="admin-btn-primary min-h-11"
             >
-              {submitting
-                ? "Đang lưu..."
-                : editing
-                  ? "Lưu thay đổi"
-                  : "Thêm đơn vị"}
-            </button>
+              {editing ? "Lưu thay đổi" : "Thêm đơn vị"}
+            </SubmitButton>
 
             {editing && (
               <button
                 type="button"
                 onClick={resetForm}
+                disabled={submitting}
                 className="admin-btn-secondary min-h-11"
               >
                 Hủy
@@ -258,6 +259,7 @@ export default function AdminUnitsManager() {
                       <div className="flex flex-wrap gap-3">
                         <button
                           type="button"
+                          disabled={submitting}
                           onClick={() => {
                             setEditing(unit);
                             setName(unit.name);
@@ -266,7 +268,7 @@ export default function AdminUnitsManager() {
                             setError("");
                             setMessage("");
                           }}
-                          className="inline-flex min-h-11 items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
+                          className="inline-flex min-h-11 items-center rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 disabled:opacity-50"
                         >
                           Sửa
                         </button>
