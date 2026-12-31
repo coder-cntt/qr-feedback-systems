@@ -1,4 +1,5 @@
-
+// Tạo tài khoản ADMIN, hoặc đặt lại mật khẩu nếu tài khoản đã có:
+//   npm run db:admin -- <username> "<Họ tên>"
 import {
   randomBytes,
   scryptSync,
@@ -6,6 +7,8 @@ import {
 import {
   emitKeypressEvents,
 } from "node:readline";
+
+import { connect } from "./lib/connect.mjs";
 
 const N = 16384;
 const r = 8;
@@ -61,6 +64,14 @@ function readHiddenPassword() {
   });
 }
 
+const username = (process.argv[2] ?? "").trim().toLowerCase();
+const fullName = (process.argv[3] ?? "").trim();
+
+if (!/^[a-z0-9._-]{3,50}$/.test(username) || !fullName) {
+  console.error('Cách dùng: npm run db:admin -- <username> "<Họ tên>"');
+  process.exit(1);
+}
+
 const password = await readHiddenPassword();
 
 if (password.length < 12) {
@@ -91,5 +102,19 @@ const passwordHash = [
   derivedKey.toString("base64url"),
 ].join("$");
 
-console.log("\nPasswordHash:");
-console.log(passwordHash);
+const db = await connect();
+
+try {
+  await db.query(
+    `INSERT INTO users (id, username, password_hash, full_name, role)
+     VALUES (gen_random_uuid()::text, $1, $2, $3, 'ADMIN')
+     ON CONFLICT (username) DO UPDATE
+       SET password_hash = EXCLUDED.password_hash, full_name = EXCLUDED.full_name,
+           role = 'ADMIN', unit_id = NULL, status = 'ACTIVE',
+           session_version = users.session_version + 1`,
+    [username, passwordHash, fullName]
+  );
+  console.log(`Đã lưu tài khoản ADMIN ${username}.`);
+} finally {
+  await db.end();
+}

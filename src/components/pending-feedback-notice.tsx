@@ -1,71 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 
-// Trang chi tiết phát sự kiện này sau khi đổi trạng thái góp ý.
-export const FEEDBACK_UPDATED_EVENT = "feedback-updated";
+import { useAdminData } from "@/lib/admin-client";
 
-const REFRESH_MS = 2 * 60 * 1000;
+// Đủ thưa để cơ sở dữ liệu trên Neon có thể tạm nghỉ. Tab ẩn thì không hỏi.
+const REFRESH_MS = 10 * 60 * 1000;
 
-type Counts = { NEW: number; IN_PROGRESS: number };
+// Dùng chung với trang Tổng quan nên chỉ tốn một lượt hỏi.
+export const SUMMARY_URL = "/api/admin/feedback?page=1&pageSize=5";
+
+type SummaryResult = {
+  success: boolean;
+  viewer?: { role: string };
+  stats?: Record<string, number>;
+};
 
 export default function PendingFeedbackNotice() {
-  const pathname = usePathname();
-  const [counts, setCounts] = useState<Counts | null>(null);
+  const { data } = useAdminData<SummaryResult>(SUMMARY_URL, {
+    refreshInterval: REFRESH_MS,
+  });
+  const stats = data?.stats;
+  // STAFF chỉ được nhắc về góp ý của đơn vị mình.
+  const prefix = data?.viewer?.role === "STAFF" ? "MY_UNIT_" : "";
+  const counts = {
+    NEW: stats?.[`${prefix}NEW`] ?? 0,
+    IN_PROGRESS: stats?.[`${prefix}IN_PROGRESS`] ?? 0,
+  };
 
-  useEffect(() => {
-    let controller: AbortController | null = null;
-
-    async function load() {
-      if (document.hidden) return;
-
-      controller?.abort();
-      const current = new AbortController();
-      controller = current;
-
-      try {
-        const response = await fetch("/api/admin/feedback?page=1&pageSize=1", {
-          cache: "no-store",
-          signal: current.signal,
-        });
-        const result = await response.json();
-
-        if (response.ok && result.success && result.stats) {
-          // STAFF chỉ được nhắc về góp ý của đơn vị mình.
-          const isStaff = result.viewer?.role === "STAFF";
-          const { stats } = result;
-
-          setCounts({
-            NEW: Number(isStaff ? stats.MY_UNIT_NEW : stats.NEW) || 0,
-            IN_PROGRESS:
-              Number(
-                isStaff ? stats.MY_UNIT_IN_PROGRESS : stats.IN_PROGRESS
-              ) || 0,
-          });
-        }
-      } catch {
-        // Lỗi tạm thời: giữ số cũ và thử lại ở lần sau.
-      }
-    }
-
-    void load();
-
-    const timer = setInterval(load, REFRESH_MS);
-    document.addEventListener("visibilitychange", load);
-    window.addEventListener(FEEDBACK_UPDATED_EVENT, load);
-
-    return () => {
-      controller?.abort();
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", load);
-      window.removeEventListener(FEEDBACK_UPDATED_EVENT, load);
-    };
-  }, [pathname]);
-
-  const hasNew = counts !== null && counts.NEW > 0;
-  const hasInProgress = counts !== null && counts.IN_PROGRESS > 0;
+  const hasNew = counts.NEW > 0;
+  const hasInProgress = counts.IN_PROGRESS > 0;
 
   return (
     <div role="status">

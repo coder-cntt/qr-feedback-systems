@@ -1,6 +1,7 @@
-
+import { cache } from "react";
 import { cookies } from "next/headers";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
+import { getSessionActor } from "@/lib/backend/users";
 
 import {
   createSessionToken,
@@ -12,7 +13,7 @@ import {
 
 const SESSION_COOKIE_NAME = "qr_feedback_session";
 
-type AppsScriptAuthResponse = {
+type AuthRecordResponse = {
   success: boolean;
   errorCode?: string;
   message?: string;
@@ -25,13 +26,6 @@ type AppsScriptAuthResponse = {
     status: string;
     sessionVersion: number;
   };
-};
-
-type AppsScriptSessionStatusResponse = {
-  success: boolean;
-  active: boolean;
-  sessionVersion?: number;
-  message?: string;
 };
 
 /**
@@ -53,7 +47,7 @@ export async function authenticateCredentials(
     return null;
   }
 
-  const result = await callAppsScript<AppsScriptAuthResponse>(
+  const result = await callBackend<AuthRecordResponse>(
     "getUserAuthRecord",
     {
       username: normalizedUsername,
@@ -117,57 +111,30 @@ export async function createAuthSession(
 }
 
 /**
- * Lấy thông tin người dùng từ session hiện tại.
- * Đồng thời kiểm tra trạng thái tài khoản và sessionVersion
- * trực tiếp từ Google Apps Script.
+ * Người dùng của phiên hiện tại. Tài khoản, quyền và phiên bản phiên được đọc
+ * từ cơ sở dữ liệu; cache() giúp layout và trang trong cùng một lần tải chỉ
+ * đọc một lần.
  */
-export async function getCurrentUser(): Promise<SessionUser | null> {
-  const cookieStore = await cookies();
+export const getCurrentUser = cache(
+  async (): Promise<SessionUser | null> => {
+    const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+    const session = token ? verifySessionToken(token) : null;
 
-  const token = cookieStore.get(
-    SESSION_COOKIE_NAME
-  )?.value;
+    if (!session) return null;
 
-  if (!token) {
-    return null;
-  }
+    const { userId, sessionVersion } = session.user;
 
-  const session = verifySessionToken(token);
+    try {
+      const actor = await getSessionActor(userId, sessionVersion);
 
-  if (!session) {
-    return null;
-  }
+      return actor && { ...actor, sessionVersion };
+    } catch (error) {
+      console.error("Không thể xác minh trạng thái session:", error);
 
-  const user = session.user;
-
-  try {
-    const status = await callAppsScript<{
-      success: boolean;
-      active: boolean;
-      sessionVersion?: number;
-    }>("getUserSessionStatus", {
-      userId: user.userId,
-    });
-
-    if (
-      status.success !== true ||
-      status.active !== true ||
-      !Number.isSafeInteger(status.sessionVersion) ||
-      status.sessionVersion !== user.sessionVersion
-    ) {
       return null;
     }
-
-    return user;
-  } catch (error) {
-    console.error(
-      "Không thể xác minh trạng thái session:",
-      error
-    );
-
-    return null;
   }
-}
+);
 
 /**
  * Xóa cookie session khi đăng xuất.

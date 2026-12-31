@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { useSnackbar } from "@/components/snackbar";
 
-import { useUnits } from "@/lib/admin-client";
+import { refreshData, useAdminData, useUnits } from "@/lib/admin-client";
 import SubmitButton from "@/components/submit-button";
 
 type User = {
@@ -38,10 +38,12 @@ async function requestApi(url: string, options?: RequestInit) {
 }
 
 export default function AdminUsersManager() {
-  const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data, loading, refreshing, error } = useAdminData<{
+    success: boolean;
+    users?: User[];
+  }>("/api/admin/users");
+  const users = data?.users ?? [];
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
   const [createError, setCreateError] = useState("");
   const [resetError, setResetError] = useState("");
   const { snackbar, showSnackbar } = useSnackbar();
@@ -56,31 +58,6 @@ export default function AdminUsersManager() {
 
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [newPassword, setNewPassword] = useState("");
-
-  const loadUsers = useCallback(async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const result = await requestApi("/api/admin/users");
-
-      const rows = Array.isArray(result)
-        ? result
-        : result.users ?? result.data?.users ?? [];
-
-      setUsers(rows);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Không thể tải danh sách tài khoản."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadUsers();
-  }, [loadUsers]);
 
   async function handleCreateUser(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -112,7 +89,7 @@ export default function AdminUsersManager() {
       setUnitId("");
       showSnackbar(`Đã tạo tài khoản ${username.trim()}.`);
 
-      await loadUsers();
+      await refreshData();
     } catch (err) {
       showSnackbar(
         err instanceof Error ? err.message : "Không thể tạo tài khoản.",
@@ -171,7 +148,7 @@ export default function AdminUsersManager() {
       );
 
       showSnackbar(result.message || "Đã cập nhật đơn vị.");
-      await loadUsers();
+      await refreshData();
     } catch (err) {
       showSnackbar(
         err instanceof Error ? err.message : "Không thể cập nhật đơn vị.",
@@ -211,7 +188,7 @@ export default function AdminUsersManager() {
           : `Đã khóa tài khoản ${user.username}.`
       );
 
-      await loadUsers();
+      await refreshData();
     } catch (err) {
       showSnackbar(
         err instanceof Error ? err.message : "Không thể cập nhật trạng thái.",
@@ -355,8 +332,8 @@ export default function AdminUsersManager() {
 
           <button
             type="button"
-            onClick={() => void loadUsers()}
-            disabled={loading}
+            onClick={() => void refreshData()}
+            disabled={refreshing}
             className="admin-btn-secondary min-h-11 shrink-0"
           >
             Làm mới

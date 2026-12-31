@@ -9,7 +9,7 @@ import { unstable_rethrow } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth";
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
 
 type MailboxStats = {
   total: number;
@@ -34,6 +34,7 @@ type MailboxItem = {
 };
 
 type MailboxResult = {
+  logoPath?: string;
   success: boolean;
   message?: string;
   errorCode?: string;
@@ -120,7 +121,7 @@ export async function GET() {
   try {
     const user = await getMailboxOperator();
 
-    const result = await callAppsScript<MailboxResult>(
+    const result = await callBackend<MailboxResult>(
       "listAdminMailboxes",
       {
         actorUserId: user.userId,
@@ -137,6 +138,7 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       viewer: result.viewer,
+      logoPath: result.logoPath,
       total: result.total || 0,
       items: result.items || [],
     });
@@ -232,7 +234,7 @@ export async function POST(request: NextRequest) {
       return jsonError("Mô tả quá dài.", 400);
     }
 
-    const result = await callAppsScript<MailboxResult>(
+    const result = await callBackend<MailboxResult>(
       "createMailbox",
       {
         actorUserId: user.userId,
@@ -358,7 +360,7 @@ export async function PATCH(request: NextRequest) {
       return jsonError("Trạng thái hòm thư không hợp lệ.", 400);
     }
 
-    const result = await callAppsScript<MailboxResult>(
+    const result = await callBackend<MailboxResult>(
       "updateMailbox",
       {
         actorUserId: user.userId,

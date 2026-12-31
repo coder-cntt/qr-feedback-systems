@@ -156,7 +156,9 @@ export default function FeedbackForm({
         id="anonymity-note"
         className="rounded-lg border border-primary-light bg-[#F5F7EF] px-3 py-2 text-sm text-primary-dark"
       >
-        Bạn có thể gửi ý kiến ẩn danh: chỉ cần nhập nội dung góp ý.
+        Bạn có thể gửi ý kiến ẩn danh: chỉ cần nhập nội dung góp ý. Vui lòng
+        <strong> không ghi</strong> phiên hiệu, vị trí đóng quân, quân số, vũ khí
+        hoặc kế hoạch.
       </p>
 
       <div>

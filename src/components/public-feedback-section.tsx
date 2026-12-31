@@ -1,9 +1,23 @@
 
 "use client";
 
-import { FormEvent, useEffect, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  type FormEvent,
+  useContext,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import useSWR from "swr";
+
 import ExpandableText from "@/components/expandable-text";
+import { requestJson } from "@/lib/admin-client";
 import { formatMailboxName } from "@/lib/mailbox-name";
+import {
+  COLUMN_SIZE,
+  DETAIL_SIZE,
+  publicFeedbackUrl,
+} from "@/lib/public-feedback-url";
 
 type Mailbox = {
   mailboxId: string;
@@ -50,12 +64,15 @@ type PublicFeedbackApiResponse = {
 
 type Props = {
   mailboxes: Mailbox[];
-  mailboxesLoading: boolean;
+  mailboxesLoading?: boolean;
+  error?: string;
+  /** Dữ liệu máy chủ đã chuẩn bị sẵn, theo đường dẫn API. */
+  initialData?: Record<string, PublicFeedbackApiResponse>;
 };
 
-// Số góp ý mới nhất hiển thị trong mỗi cột.
-const COLUMN_SIZE = 5;
-const DETAIL_SIZE = 10;
+const InitialDataContext = createContext<
+  Record<string, PublicFeedbackApiResponse>
+>({});
 
 function formatDateTime(value: string | null) {
   if (!value) return "Chưa có thông tin";
@@ -147,62 +164,25 @@ function usePublicFeedback(
   page: number,
   pageSize: number
 ) {
-  const params = new URLSearchParams({
-    page: String(page),
-    pageSize: String(pageSize),
-  });
-
-  if (mailboxId) params.set("mailboxId", mailboxId);
-  if (keyword) params.set("keyword", keyword);
-
-  const query = params.toString();
-
-  const [state, setState] = useState<{
-    query: string;
-    data: PublicFeedbackApiResponse | null;
-    error: string;
-  }>({ query: "", data: null, error: "" });
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function load() {
-      try {
-        const response = await fetch(`/api/public-feedback?${query}`, {
-          cache: "no-store",
-          signal: controller.signal,
-        });
-
-        const data = (await response.json()) as PublicFeedbackApiResponse;
-
-        if (!response.ok || !data.success) {
-          throw new Error("Không thể tải danh sách góp ý.");
-        }
-
-        setState({ query, data, error: "" });
-      } catch {
-        if (controller.signal.aborted) return;
-
-        setState({
-          query,
-          data: null,
-          error: "Không thể tải danh sách góp ý.",
-        });
-      }
+  const url = publicFeedbackUrl(mailboxId, keyword, page, pageSize);
+  const initial = useContext(InitialDataContext)[url];
+  const { data, error } = useSWR<PublicFeedbackApiResponse, Error>(
+    url,
+    (key: string) => requestJson<PublicFeedbackApiResponse>(key),
+    {
+      fallbackData: initial,
+      // Trang vừa tải đã kèm dữ liệu nên không cần hỏi lại ngay.
+      revalidateOnMount: initial ? false : undefined,
+      dedupingInterval: 60_000,
+      revalidateOnFocus: false,
+      errorRetryCount: 2,
     }
-
-    load();
-
-    return () => controller.abort();
-  }, [query]);
-
-  // Kết quả của truy vấn cũ được coi là đang tải.
-  const loading = state.query !== query;
+  );
 
   return {
-    loading,
-    data: loading ? null : state.data,
-    error: loading ? "" : state.error,
+    loading: !data && !error,
+    data: data ?? null,
+    error: !data && error ? "Không thể tải danh sách góp ý." : "",
   };
 }
 
@@ -436,9 +416,21 @@ function MailboxDetail({
 }
 
 export default function PublicFeedbackSection({
-  mailboxes,
-  mailboxesLoading,
+  initialData = {},
+  ...props
 }: Props) {
+  return (
+    <InitialDataContext value={initialData}>
+      <PublicFeedback {...props} />
+    </InitialDataContext>
+  );
+}
+
+function PublicFeedback({
+  mailboxes,
+  mailboxesLoading = false,
+  error = "",
+}: Omit<Props, "initialData">) {
   const [keywordInput, setKeywordInput] = useState("");
   const [keyword, setKeyword] = useState("");
   const [selectedId, setSelectedId] = useState("");
@@ -528,6 +520,8 @@ export default function PublicFeedbackSection({
           />
         ) : mailboxesLoading ? (
           <StatusBox>Đang tải danh sách hòm thư...</StatusBox>
+        ) : error ? (
+          <StatusBox>{error}</StatusBox>
         ) : mailboxes.length === 0 ? (
           <StatusBox>Chưa có hòm thư để hiển thị.</StatusBox>
         ) : (

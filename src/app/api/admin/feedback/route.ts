@@ -4,7 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth";
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
 
 const FEEDBACK_STATUSES = [
   "NEW",
@@ -160,7 +160,7 @@ export async function GET(request: Request) {
     const status = requestedStatus as FeedbackStatus | "";
 
     // 4. Gọi đúng action lấy danh sách.
-    const result = await callAppsScript<AdminFeedbackResponse>(
+    const result = await callBackend<AdminFeedbackResponse>(
       "listAdminFeedbacks",
       {
         page,

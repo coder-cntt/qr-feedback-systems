@@ -3,7 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth";
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
 
 const ALLOWED_STATUSES = [
   "NEW",
@@ -119,9 +119,9 @@ export async function PATCH(
       return jsonError("Ghi chú không được vượt quá 1000 ký tự.", 400);
     }
 
-    // 5. Gọi Apps Script.
+    // 5. Đọc dữ liệu.
     // actorUserId luôn lấy từ session, không lấy từ request body.
-    const result = await callAppsScript<UpdateFeedbackStatusResult>(
+    const result = await callBackend<UpdateFeedbackStatusResult>(
       "updateFeedbackStatus",
       {
         feedbackId: normalizedFeedbackId,

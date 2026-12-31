@@ -1,9 +1,8 @@
-
-import { createHash } from "node:crypto";
-import { connection, NextResponse } from "next/server";
+import { connection, type NextRequest, NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
+import { getClientKeys } from "@/lib/client-key";
 
 type LookupResult = {
   success: boolean;
@@ -35,7 +34,15 @@ type RateLimitResult = {
   retryAfterSeconds?: number;
 };
 
-export async function POST(request: Request) {
+type ClientKeys = ReturnType<typeof getClientKeys>["keys"];
+
+export async function POST(request: NextRequest) {
+  const client = getClientKeys(request);
+
+  return client.withDevice(await lookupFeedback(request, client.keys));
+}
+
+async function lookupFeedback(request: NextRequest, keys: ClientKeys) {
   await connection();
 
   try {
@@ -94,42 +101,13 @@ export async function POST(request: Request) {
       );
     }
 
-    // Lấy IP từ header do nền tảng triển khai cung cấp.
-    const realIp = request.headers
-      .get("x-real-ip")
-      ?.trim();
-
-    const forwardedIp = request.headers
-      .get("x-forwarded-for")
-      ?.split(",")[0]
-      ?.trim();
-
-    const clientIp = realIp || forwardedIp || "";
-
-    // Không dùng chung một nhóm giới hạn cho tất cả
-    // người dùng khi không xác định được IP.
-    if (!clientIp) {
-      return NextResponse.json(
-        {
-          success: false,
-          message: "Không thể xác định nguồn tra cứu.",
-        },
-        { status: 503 }
-      );
-    }
-
-    // Chỉ gửi mã băm IP sang Apps Script.
-    const clientKey = createHash("sha256")
-      .update(clientIp)
-      .digest("hex");
-
     // Kiểm tra giới hạn tra cứu.
     let rateLimit: RateLimitResult;
 
     try {
-      rateLimit = await callAppsScript<RateLimitResult>(
+      rateLimit = await callBackend<RateLimitResult>(
         "consumeFeedbackLookupRateLimit",
-        { clientKey }
+        keys
       );
     } catch (error) {
       console.error("Feedback lookup rate limit failed:", error);
@@ -144,9 +122,9 @@ export async function POST(request: Request) {
     }
 
     if (!rateLimit.success) {
-      // Ghi lý do Apps Script trả về để tìm nguyên nhân.
+      // Ghi lý do từ chối để tìm nguyên nhân.
       console.error(
-        "Apps Script rejected lookup rate limit:",
+        "Lookup rate limit check failed:",
         (rateLimit as { message?: string }).message
       );
 
@@ -182,7 +160,7 @@ export async function POST(request: Request) {
     }
 
     // Tiến hành tra cứu khi còn lượt.
-    const result = await callAppsScript<LookupResult>(
+    const result = await callBackend<LookupResult>(
       "getFeedbackById",
       { feedbackId }
     );
@@ -197,7 +175,7 @@ export async function POST(request: Request) {
       );
     }
 
-    // Chỉ trả nội dung và phản hồi khi Apps Script xác nhận góp ý
+    // Chỉ trả nội dung và phản hồi khi lớp dữ liệu xác nhận góp ý
     // đã công khai, hoặc đã xử lý xong và mã có đuôi ngẫu nhiên.
     const isPublic = result.feedback.isPublic === true;
     const canViewContent =

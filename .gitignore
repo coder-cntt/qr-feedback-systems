@@ -41,3 +41,7 @@ next-env.d.ts
 # OS
 .DS_Store
 Thumbs.db
+
+# Dữ liệu xuất và bản sao lưu
+*.xlsx
+*.dump

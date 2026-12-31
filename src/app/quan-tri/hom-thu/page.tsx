@@ -1,13 +1,13 @@
 "use client";
 import QRCode from "qrcode";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   FEEDBACK_STATUS_LABELS,
   getFeedbackStatusClass,
 } from "@/lib/feedback-status";
 import { useSnackbar } from "@/components/snackbar";
 import SubmitButton from "@/components/submit-button";
-import { useUnits } from "@/lib/admin-client";
+import { refreshData, useAdminData, useUnits } from "@/lib/admin-client";
 
 type MailboxStats = {
   total: number;
@@ -35,10 +35,15 @@ type MailboxResult = {
   success: boolean;
   message?: string;
   viewer?: { role: string; unitId: string; unitName: string };
+  // Logo in giữa mã QR; rỗng khi ADMIN không dùng logo.
+  logoPath?: string;
   total?: number;
   items?: Mailbox[];
   mailbox?: Mailbox;
 };
+
+// Giữ nguyên tham chiếu để không tạo lại ảnh QR khi chưa có dữ liệu.
+const NO_MAILBOXES: Mailbox[] = [];
 
 const EMPTY_STATS: MailboxStats = {
   total: 0,
@@ -55,12 +60,6 @@ function getMailboxUrl(mailboxId: string) {
   return `${window.location.origin}/gop-y/${encodeURIComponent(mailboxId)}`;
 }
 
-function getQrUrl(mailboxId: string) {
-  const targetUrl = getMailboxUrl(mailboxId);
-
-  return `https://api.qrserver.com/v1/create-qr-code/?size=500x500&margin=16&ecc=H&format=png&data=${encodeURIComponent(targetUrl)}`;
-}
-
 function formatNumber(value: number | undefined) {
   return (value ?? 0).toLocaleString("vi-VN");
 }
@@ -71,12 +70,103 @@ function getStatusClass(status: string) {
     : "bg-slate-100 text-slate-600";
 }
 
+function loadImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+
+    image.onload = () => resolve(image);
+    image.onerror = () => {
+      reject(new Error(`Không thể tải hình ảnh: ${src}`));
+    };
+
+    image.src = src;
+  });
+}
+
+/** Ảnh QR kèm logo ở giữa; logoPath rỗng thì chỉ có mã QR. */
+async function generateQrWithLogo(
+  url: string,
+  logoPath: string
+): Promise<string> {
+  const canvasSize = 800;
+
+  // Tạo mã QR với mức sửa lỗi cao nhất.
+  const qrDataUrl = await QRCode.toDataURL(url, {
+    errorCorrectionLevel: "H",
+    type: "image/png",
+    width: canvasSize,
+    margin: 4,
+    color: {
+      dark: "#000000",
+      light: "#FFFFFF",
+    },
+  });
+
+  if (!logoPath) return qrDataUrl;
+
+  // Tải mã QR và logo.
+  const [qrImage, logoImage] = await Promise.all([
+    loadImage(qrDataUrl),
+    loadImage(logoPath),
+  ]);
+
+  const canvas = document.createElement("canvas");
+  canvas.width = canvasSize;
+  canvas.height = canvasSize;
+
+  const context = canvas.getContext("2d");
+
+  if (!context) {
+    throw new Error("Không thể tạo ảnh mã QR.");
+  }
+
+  // Vẽ mã QR.
+  context.fillStyle = "#FFFFFF";
+  context.fillRect(0, 0, canvasSize, canvasSize);
+  context.drawImage(qrImage, 0, 0, canvasSize, canvasSize);
+
+  // Kích thước logo và nền trắng ở chính giữa.
+  const logoSize = 64;
+  const backgroundSize = 84;
+
+  const center = canvasSize / 2;
+
+  // Vẽ nền trắng để logo không bị lẫn với các ô QR.
+  context.fillStyle = "#FFFFFF";
+  context.fillRect(
+    center - backgroundSize / 2,
+    center - backgroundSize / 2,
+    backgroundSize,
+    backgroundSize,
+  );
+
+  // Vẽ logo chính giữa mã QR.
+  context.drawImage(
+    logoImage,
+    center - logoSize / 2,
+    center - logoSize / 2,
+    logoSize,
+    logoSize,
+  );
+
+  // Xuất thành một ảnh PNG duy nhất.
+  return canvas.toDataURL("image/png");
+}
+
 export default function MailboxManagementPage() {
-  const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    data,
+    loading,
+    refreshing,
+    error: loadError,
+  } = useAdminData<MailboxResult>("/api/admin/mailboxes");
+  const mailboxes = data?.items ?? NO_MAILBOXES;
+  const viewer = data?.viewer;
+  const logoPath = data?.logoPath ?? "";
   const [submitting, setSubmitting] = useState(false);
 
-  const [error, setError] = useState("");
+  const [formError, setError] = useState("");
+  const error = formError || loadError;
   const [qrImages, setQrImages] = useState<Record<string, string>>({});
   const { snackbar, showSnackbar } = useSnackbar();
 
@@ -92,7 +182,6 @@ export default function MailboxManagementPage() {
   const [description, setDescription] = useState("");
   const [location, setLocation] = useState("");
   const [unitId, setUnitId] = useState("");
-  const [viewer, setViewer] = useState<MailboxResult["viewer"]>();
   const { units, error: unitsError } = useUnits();
 
   const isAdmin = viewer?.role === "ADMIN";
@@ -102,41 +191,6 @@ export default function MailboxManagementPage() {
   );
 
   const [status, setStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
-
-  const loadMailboxes = useCallback(async () => {
-    setLoading(true);
-    setError("");
-
-    try {
-      const response = await fetch("/api/admin/mailboxes", {
-        method: "GET",
-        cache: "no-store",
-      });
-
-      const result: MailboxResult = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || "Không thể tải danh sách hòm thư."
-        );
-      }
-
-      setMailboxes(result.items ?? []);
-      setViewer(result.viewer);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Đã xảy ra lỗi khi tải dữ liệu."
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void loadMailboxes();
-  }, [loadMailboxes]);
 
   function resetForm() {
     setName("");
@@ -200,7 +254,7 @@ export default function MailboxManagementPage() {
       }
 
       showSnackbar(result.message || "Đã đổi đơn vị phụ trách.");
-      await loadMailboxes();
+      await refreshData();
     } catch (err) {
       showSnackbar(
         err instanceof Error
@@ -269,7 +323,7 @@ export default function MailboxManagementPage() {
           : "Đã tạo hòm thư mới thành công!"
       );
 
-      await loadMailboxes();
+      await refreshData();
     } catch (err) {
       setError(
         err instanceof Error
@@ -304,7 +358,7 @@ export default function MailboxManagementPage() {
           try {
             const url = getMailboxUrl(mailbox.mailboxId);
 
-            const image = await generateQrWithLogo(url);
+            const image = await generateQrWithLogo(url, logoPath);
 
             return {
               mailboxId: mailbox.mailboxId,
@@ -339,7 +393,7 @@ export default function MailboxManagementPage() {
     return () => {
       cancelled = true;
     };
-  }, [mailboxes]);
+  }, [mailboxes, logoPath]);
   
 function handleDownloadQr(mailboxId: string) {
   const qrImage = qrImages[mailboxId];
@@ -385,82 +439,6 @@ function handleDownloadQr(mailboxId: string) {
 
   const inactiveCount = mailboxes.length - activeCount;
 
-  function loadImage(src: string): Promise<HTMLImageElement> {
-    return new Promise((resolve, reject) => {
-      const image = new Image();
-
-      image.onload = () => resolve(image);
-      image.onerror = () => {
-        reject(new Error(`Không thể tải hình ảnh: ${src}`));
-      };
-
-      image.src = src;
-    });
-  }
-
-  async function generateQrWithLogo(url: string): Promise<string> {
-    const canvasSize = 800;
-
-    // Tạo mã QR với mức sửa lỗi cao nhất.
-    const qrDataUrl = await QRCode.toDataURL(url, {
-      errorCorrectionLevel: "H",
-      type: "image/png",
-      width: canvasSize,
-      margin: 4,
-      color: {
-        dark: "#000000",
-        light: "#FFFFFF",
-      },
-    });
-
-    // Tải mã QR và logo.
-    const [qrImage, logoImage] = await Promise.all([
-      loadImage(qrDataUrl),
-      loadImage("/branding/logo-su-doan-330.png"),
-    ]);
-
-    const canvas = document.createElement("canvas");
-    canvas.width = canvasSize;
-    canvas.height = canvasSize;
-
-    const context = canvas.getContext("2d");
-
-    if (!context) {
-      throw new Error("Không thể tạo ảnh mã QR.");
-    }
-
-    // Vẽ mã QR.
-    context.fillStyle = "#FFFFFF";
-    context.fillRect(0, 0, canvasSize, canvasSize);
-    context.drawImage(qrImage, 0, 0, canvasSize, canvasSize);
-
-    // Kích thước logo và nền trắng ở chính giữa.
-    const logoSize = 64;
-    const backgroundSize = 84;
-
-    const center = canvasSize / 2;
-
-    // Vẽ nền trắng để logo không bị lẫn với các ô QR.
-    context.fillStyle = "#FFFFFF";
-    context.fillRect(
-      center - backgroundSize / 2,
-      center - backgroundSize / 2,
-      backgroundSize,
-      backgroundSize,
-    );
-
-    // Vẽ logo chính giữa mã QR.
-    context.drawImage(
-      logoImage,
-      center - logoSize / 2,
-      center - logoSize / 2,
-      logoSize,
-      logoSize,
-    );
-
-    // Xuất thành một ảnh PNG duy nhất.
-    return canvas.toDataURL("image/png");
-  }
   function renderMailboxForm(isEditing: boolean, mailboxId?: string) {
     return (
       <section className="border-t border-primary/20 bg-primary-light/10 p-5 sm:p-6">
@@ -764,8 +742,8 @@ function handleDownloadQr(mailboxId: string) {
 
         <button
           type="button"
-          onClick={() => void loadMailboxes()}
-          disabled={loading}
+          onClick={() => void refreshData()}
+          disabled={refreshing}
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#DCE4C8] bg-[#F3F5E9] px-5 py-2.5 text-sm font-bold text-[#4B5320] transition hover:bg-[#E7EBCF] disabled:cursor-not-allowed disabled:opacity-50"
         >
           ↻ Làm mới

@@ -1,8 +1,9 @@
 
 import { connection } from "next/server";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
 import FeedbackForm from "./feedback-form";
 import { formatMailboxName } from "@/lib/mailbox-name";
+import { getCachedMailboxes } from "@/lib/public-data";
 
 type FeedbackPageProps = {
   params: Promise<{
@@ -40,10 +41,14 @@ export default async function FeedbackPage({
     "Hệ thống đang gặp sự cố. Vui lòng tải lại trang sau ít phút.";
 
   try {
-    const result = await callAppsScript<MailboxResult>(
-      "getMailboxById",
-      { mailboxId }
+    // Hòm thư đang hoạt động lấy từ cache; chỉ hỏi cơ sở dữ liệu khi
+    // không thấy, để biết là đã ngừng hay không tồn tại.
+    const active = (await getCachedMailboxes()).find(
+      (item) => item.mailboxId === mailboxId
     );
+    const result: MailboxResult = active
+      ? { success: true, mailbox: { ...active, status: "ACTIVE" } }
+      : await callBackend<MailboxResult>("getMailboxById", { mailboxId });
 
     if (result.success && result.mailbox) {
       if (result.mailbox.status === "ACTIVE") {

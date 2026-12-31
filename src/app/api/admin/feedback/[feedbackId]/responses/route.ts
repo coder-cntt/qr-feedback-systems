@@ -4,7 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth";
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
 
 type AddResponseResult = {
   success: boolean;
@@ -12,6 +12,8 @@ type AddResponseResult = {
   message?: string;
   responseId?: string;
   createdAt?: string;
+  // Góp ý đang công khai phải chờ ADMIN duyệt lại phản hồi mới.
+  needsReview?: boolean;
 };
 
 type RouteContext = {
@@ -163,9 +165,9 @@ export async function POST(
       );
     }
 
-    // 6. Gửi dữ liệu đến Apps Script.
+    // 6. Lưu phản hồi.
     // actorUserId luôn lấy từ session, không lấy từ request body.
-    const result = await callAppsScript<AddResponseResult>(
+    const result = await callBackend<AddResponseResult>(
       "addResponse",
       {
         feedbackId: normalizedFeedbackId,
@@ -194,6 +196,7 @@ export async function POST(
       message: result.message || "Gửi phản hồi thành công.",
       responseId: result.responseId,
       createdAt: result.createdAt,
+      needsReview: result.needsReview,
     });
   } catch (error) {
     unstable_rethrow(error);

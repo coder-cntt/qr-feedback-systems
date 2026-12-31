@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import useSWR, { mutate } from "swr";
 
 export type Unit = {
   unitId: string;
@@ -49,49 +49,52 @@ export function getErrorMessage(error: unknown): string {
     : "Có lỗi xảy ra khi xử lý yêu cầu.";
 }
 
-async function fetchUnits(): Promise<Unit[]> {
-  const result = await requestJson<ApiResult & { units?: Unit[] }>(
+/**
+ * Dữ liệu quản trị có cache trong bộ nhớ của tab: mở lại màn hình thì hiện
+ * ngay dữ liệu đã có, và chỉ hỏi lại máy chủ khi dữ liệu đã quá 30 giây.
+ * Quyền luôn được máy chủ kiểm tra lại khi thao tác.
+ */
+export function useAdminData<T extends ApiResult>(
+  url: string,
+  options: { refreshInterval?: number; keepPreviousData?: boolean } = {}
+) {
+  const { data, error, isLoading, isValidating } = useSWR<T, Error>(
+    url,
+    (key: string) => requestJson<T>(key),
+    {
+      dedupingInterval: 30_000,
+      revalidateOnFocus: false,
+      errorRetryCount: 2,
+      ...options,
+    }
+  );
+
+  return {
+    data,
+    /** Chỉ đúng ở lần tải đầu tiên, khi chưa có gì để hiện. */
+    loading: isLoading && !data,
+    refreshing: isValidating,
+    error: error ? getErrorMessage(error) : "",
+  };
+}
+
+/**
+ * Bỏ cache của mọi màn hình sau khi thay đổi dữ liệu. Hoàn tất khi màn hình
+ * đang mở đã có dữ liệu mới.
+ */
+export async function refreshData(): Promise<void> {
+  await mutate((key) => typeof key === "string" && key.startsWith("/api/"));
+}
+
+/** Xóa sạch khi đăng xuất để người dùng sau không thấy dữ liệu cũ. */
+export async function clearData(): Promise<void> {
+  await mutate(() => true, undefined, { revalidate: false });
+}
+
+export function useUnits() {
+  const { data, loading, error } = useAdminData<ApiResult & { units?: Unit[] }>(
     "/api/admin/units"
   );
 
-  return result.units || [];
-}
-
-/** Tải danh sách đơn vị. reload() hoàn tất khi đã có dữ liệu mới. */
-export function useUnits() {
-  const [units, setUnits] = useState<Unit[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const reload = useCallback(async () => {
-    try {
-      setUnits(await fetchUnits());
-      setError("");
-    } catch (err) {
-      setError(getErrorMessage(err));
-    }
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    fetchUnits()
-      .then((result) => {
-        if (cancelled) return;
-        setUnits(result);
-        setError("");
-      })
-      .catch((err) => {
-        if (!cancelled) setError(getErrorMessage(err));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  return { units, loading, error, reload };
+  return { units: data?.units ?? [], loading, error, reload: refreshData };
 }

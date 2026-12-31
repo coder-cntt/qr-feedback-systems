@@ -3,7 +3,7 @@ import { unstable_rethrow } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth";
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
 
 type RouteContext = {
   params: Promise<{
@@ -17,6 +17,7 @@ type UpdateVisibilityResult = {
   message?: string;
   feedbackId?: string;
   isPublic?: boolean;
+  visibility?: string;
   changed?: boolean;
   updatedAt?: string;
 };
@@ -87,7 +88,7 @@ export async function PATCH(
     }
 
     // actorUserId lấy từ session, không lấy từ client.
-    const result = await callAppsScript<UpdateVisibilityResult>(
+    const result = await callBackend<UpdateVisibilityResult>(
       "updateFeedbackVisibility",
       {
         feedbackId: normalizedFeedbackId,
@@ -111,6 +112,7 @@ export async function PATCH(
       message: result.message || "Cập nhật trạng thái công khai thành công.",
       feedbackId: result.feedbackId,
       isPublic: result.isPublic,
+      visibility: result.visibility,
       changed: result.changed,
       updatedAt: result.updatedAt,
     });

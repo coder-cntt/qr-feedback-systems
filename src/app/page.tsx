@@ -1,48 +1,46 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import PublicFeedbackSection from "@/components/public-feedback-section";
+import { connection } from "next/server";
+import { Suspense } from "react";
 
-type Mailbox = {
-  mailboxId: string;
-  name: string;
-  description: string;
-  location: string;
-  unitName?: string;
-};
+import PublicFeedbackSection from "@/components/public-feedback-section";
+import { getCachedMailboxes, getPublicFeedback } from "@/lib/public-data";
+import { COLUMN_SIZE, publicFeedbackUrl } from "@/lib/public-feedback-url";
+
+/** Kèm sẵn ba cột đầu trong trang, thường lấy từ cache của máy chủ. */
+async function PublicFeedback() {
+  await connection();
+
+  let content: React.ComponentProps<typeof PublicFeedbackSection>;
+
+  try {
+    const mailboxes = await getCachedMailboxes();
+    const requests = [
+      { mailboxId: "", pageSize: 1 },
+      ...mailboxes
+        .slice(0, 3)
+        .map(({ mailboxId }) => ({ mailboxId, pageSize: COLUMN_SIZE })),
+    ];
+    const entries = await Promise.all(
+      requests.map(async ({ mailboxId, pageSize }) => [
+        publicFeedbackUrl(mailboxId, "", 1, pageSize),
+        await getPublicFeedback({ mailboxId, keyword: "", page: 1, pageSize }),
+      ])
+    );
+
+    content = { mailboxes, initialData: Object.fromEntries(entries) };
+  } catch (error) {
+    console.error("Load public feedback failed:", error);
+
+    content = {
+      mailboxes: [],
+      error: "Không thể tải danh sách hòm thư. Vui lòng thử lại sau.",
+    };
+  }
+
+  return <PublicFeedbackSection {...content} />;
+}
 
 export default function HomePage() {
-  const [mailboxes, setMailboxes] = useState<Mailbox[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    async function loadMailboxes() {
-      try {
-        const response = await fetch("/api/mailboxes");
-
-        const result = await response.json();
-
-        if (!response.ok || !result.success) {
-          throw new Error(
-            result.message || "Không thể tải danh sách hòm thư."
-          );
-        }
-
-        setMailboxes(result.mailboxes ?? []);
-      } catch (err) {
-        console.error("Load mailboxes failed:", err);
-
-        setError("Không thể tải danh sách hòm thư. Vui lòng thử lại.");
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadMailboxes();
-  }, []);
-
   return (
     <div>
       <section className="relative isolate overflow-hidden bg-gradient-to-br from-[#26320f] via-[#35451a] to-[#4b5b27] text-white">
@@ -185,7 +183,11 @@ export default function HomePage() {
       </section>
       
       {/* Danh sách góp ý công khai */}
-      <PublicFeedbackSection mailboxes={mailboxes} mailboxesLoading={loading} />
+      <Suspense
+        fallback={<PublicFeedbackSection mailboxes={[]} mailboxesLoading />}
+      >
+        <PublicFeedback />
+      </Suspense>
 
       {/* TRA CỨU */}
       <section className="border-y border-slate-200 bg-white">

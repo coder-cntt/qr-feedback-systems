@@ -1,49 +1,25 @@
-"use client";
-
 import Link from "next/link";
-import Image from "next/image";
-import { usePathname } from "next/navigation";
 import { Suspense } from "react";
 
-const links = [
-  { href: "/", label: "Trang chủ" },
-  { href: "/tra-cuu", label: "Tra cứu ý kiến" },
-  { href: "/quan-tri", label: "Quản trị" },
-];
+import { BrandLogo, getBrand } from "@/components/brand";
+import SiteNav from "@/components/site-nav";
 
-function NavLinks({ pathname }: { pathname: string }) {
+async function HeaderBrand() {
+  const brand = await getBrand();
+
   return (
-    <nav
-      aria-label="Điều hướng chính"
-      className="grid w-full grid-cols-3 gap-1 border-t border-slate-100 pt-2 text-center text-[13px] font-semibold text-slate-600 sm:flex sm:w-auto sm:items-center sm:gap-7 sm:border-0 sm:pt-0 sm:text-sm"
-    >
-      {links.map((link) => {
-        const active =
-          link.href === "/"
-            ? pathname === "/"
-            : pathname === link.href || pathname.startsWith(`${link.href}/`);
-
-        return (
-          <Link
-            key={link.href}
-            href={link.href}
-            aria-current={active ? "page" : undefined}
-            className={`flex min-h-10 min-w-0 items-center justify-center rounded-lg px-1 py-2 leading-4 transition-colors sm:whitespace-nowrap sm:px-2 ${
-              active
-                ? "bg-primary-light font-bold text-primary-dark"
-                : "hover:bg-slate-50 hover:text-primary"
-            }`}
-          >
-            <span className="break-words">{link.label}</span>
-          </Link>
-        );
-      })}
-    </nav>
+    <>
+      <BrandLogo brand={brand} />
+      <div className="min-w-0">
+        <p className="text-lg font-bold leading-6 tracking-wide text-primary-dark sm:text-xl">
+          {brand.orgName}
+        </p>
+        <p className="mt-0.5 break-words text-xs text-slate-600">
+          Hệ thống tiếp nhận ý kiến đóng góp
+        </p>
+      </div>
+    </>
   );
-}
-
-function MainNav() {
-  return <NavLinks pathname={usePathname()} />;
 }
 
 export default function SiteHeader() {
@@ -52,32 +28,15 @@ export default function SiteHeader() {
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-2 px-3 py-2 sm:py-3 sm:min-h-[76px] sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 lg:px-8">
         <Link
           href="/"
-          className="flex min-w-0 items-center gap-3"
+          aria-label="Về trang chủ"
+          className="flex min-h-11 min-w-0 items-center gap-3"
         >
-          <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white sm:h-11 sm:w-11">
-            <Image
-              src="/branding/logo-su-doan-330.png"
-              alt="Logo Sư đoàn 330"
-              fill
-              priority
-              sizes="44px"
-              className="object-contain p-0.5"
-            />
-          </div>
-
-          <div className="min-w-0">
-            <p className="text-lg font-bold leading-6 tracking-wide text-primary-dark sm:text-xl">
-              SƯ ĐOÀN 330
-            </p>
-            <p className="mt-0.5 break-words text-xs text-slate-600">
-              Hệ thống tiếp nhận ý kiến đóng góp
-            </p>
-          </div>
+          <Suspense fallback={null}>
+            <HeaderBrand />
+          </Suspense>
         </Link>
 
-        <Suspense fallback={<NavLinks pathname="" />}>
-          <MainNav />
-        </Suspense>
+        <SiteNav />
       </div>
     </header>
   );

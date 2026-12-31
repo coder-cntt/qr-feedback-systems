@@ -2,17 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend, type Action } from "@/lib/backend";
 import { getCurrentUser } from "@/lib/auth";
 
-type AppsScriptResult = {
+type BackendResult = {
   success: boolean;
   errorCode?: string;
   message?: string;
 };
 
 type AdminActionOptions = {
-  action: string;
+  action: Action;
   adminOnly?: boolean;
   // Dữ liệu gửi kèm; actorUserId luôn lấy từ session.
   getData?: (body: Record<string, unknown>) => Record<string, unknown>;
@@ -40,7 +40,7 @@ function isSameOrigin(request: NextRequest): boolean {
 
 /**
  * Xử lý một request quản trị: kiểm tra nguồn, phiên đăng nhập,
- * quyền, rồi gọi action tương ứng của Apps Script.
+ * quyền, rồi gọi action tương ứng của lớp xử lý dữ liệu.
  */
 export async function runAdminAction(
   request: NextRequest,
@@ -77,7 +77,7 @@ export async function runAdminAction(
       }
     }
 
-    const result = await callAppsScript<AppsScriptResult>(action, {
+    const result = await callBackend<BackendResult>(action, {
       ...getData?.(body as Record<string, unknown>),
       actorUserId: user.userId,
     });

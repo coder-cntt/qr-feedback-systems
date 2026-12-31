@@ -1,8 +1,7 @@
-
-import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
+import { getClientKeys } from "@/lib/client-key";
 
 type CreateFeedbackResult = {
   success: boolean;
@@ -20,7 +19,15 @@ type FeedbackRateLimitResult = {
   retryAfterSeconds?: number;
 };
 
+type ClientKeys = ReturnType<typeof getClientKeys>["keys"];
+
 export async function POST(request: NextRequest) {
+  const client = getClientKeys(request);
+
+  return client.withDevice(await submitFeedback(request, client.keys));
+}
+
+async function submitFeedback(request: NextRequest, keys: ClientKeys) {
   // 1. Đọc và kiểm tra dữ liệu JSON
   let body: unknown;
 
@@ -120,26 +127,11 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    // 2. Lấy IP từ request headers
-    const clientIp =
-      request.headers.get("x-real-ip")?.trim() ||
-      request.headers
-        .get("x-forwarded-for")
-        ?.split(",")[0]
-        .trim() ||
-      "unknown";
-
-    // Không gửi IP thật đến Apps Script.
-    // Chỉ gửi mã SHA-256 của IP.
-    const clientKey = createHash("sha256")
-      .update(clientIp)
-      .digest("hex");
-
-    // 3. Kiểm tra giới hạn gửi góp ý
+    // 2. Kiểm tra giới hạn gửi góp ý
     const rateLimit =
-      await callAppsScript<FeedbackRateLimitResult>(
+      await callBackend<FeedbackRateLimitResult>(
         "consumeFeedbackRateLimit",
-        { clientKey }
+        keys
       );
 
     if (!rateLimit.success) {
@@ -166,8 +158,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 4. Nếu còn lượt, tiến hành tạo góp ý
-    const result = await callAppsScript<CreateFeedbackResult>(
+    // 3. Nếu còn lượt, tiến hành tạo góp ý
+    const result = await callBackend<CreateFeedbackResult>(
       "createFeedback",
       {
         mailboxId,
@@ -191,7 +183,7 @@ export async function POST(request: NextRequest) {
 
     if (!result.feedbackId) {
       console.error(
-        "Apps Script did not return a FeedbackID."
+        "Backend did not return a FeedbackID."
       );
 
       return NextResponse.json(

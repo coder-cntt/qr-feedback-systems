@@ -130,7 +130,7 @@ export default function LookupPage() {
               value={feedbackId}
               onChange={(event) => setFeedbackId(event.target.value)}
               maxLength={200}
-              placeholder="Ví dụ: SD330-BOX0001-000001-K7QM4XTP"
+              placeholder="Ví dụ: ABC-BOX0001-000001-K7QM4XTP"
               className="public-input"
             />
           </div>

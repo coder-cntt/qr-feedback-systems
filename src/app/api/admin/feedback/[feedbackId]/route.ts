@@ -4,7 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth";
 import { getErrorStatus } from "@/lib/api-error";
-import { callAppsScript } from "@/lib/app-script";
+import { callBackend } from "@/lib/backend";
 
 type FeedbackDetail = {
   feedbackId: string;
@@ -128,9 +128,9 @@ export async function GET(
       );
     }
 
-    // 4. Gọi Apps Script.
+    // 4. Đọc dữ liệu.
     const result =
-      await callAppsScript<AdminFeedbackDetailResult>(
+      await callBackend<AdminFeedbackDetailResult>(
         "getAdminFeedbackDetail",
         {
           feedbackId: normalizedFeedbackId,
@@ -138,7 +138,7 @@ export async function GET(
         }
       );
 
-    // 5. Xử lý lỗi từ Apps Script.
+    // 5. Xử lý lỗi.
     if (!result.success) {
       const status =
         getErrorStatus(result.errorCode, 502);

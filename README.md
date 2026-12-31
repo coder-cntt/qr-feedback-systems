@@ -5,12 +5,12 @@
 ## 1. Công nghệ
 
 - **Frontend và API:** Next.js 16, React 19, TypeScript, Tailwind CSS.
-- **Backend và lưu trữ:** Google Apps Script và Google Sheets.
-- **Xác thực giữa máy chủ:** HMAC-SHA256, timestamp và nonce.
+- **Lưu trữ:** PostgreSQL chuẩn (Neon, hoặc máy chủ của đơn vị), truy vấn bằng thư viện `pg`.
+- **Cache:** Next.js Cache Components ở máy chủ, SWR ở trình duyệt.
 - **Phiên quản trị:** Cookie HttpOnly, chữ ký HMAC và thời hạn 8 giờ.
 - **Triển khai:** Vercel hoặc nền tảng hỗ trợ Node.js.
 
-> Trình duyệt chỉ giao tiếp với API Next.js. Không gọi trực tiếp Google Apps Script từ frontend và không đưa khóa bí mật vào biến môi trường `NEXT_PUBLIC_*`.
+> Trình duyệt chỉ giao tiếp với API Next.js, không kết nối thẳng tới cơ sở dữ liệu. Không đưa khóa bí mật vào biến môi trường `NEXT_PUBLIC_*`.
 
 ## 2. Chức năng chính
 
@@ -18,15 +18,15 @@
 - Xem các hòm thư đang hoạt động.
 - Gửi ý kiến đóng góp qua biểu mẫu hoặc đường dẫn từ mã QR.
 - Nhận mã `FeedbackID` để tra cứu tiến độ.
-- Xem góp ý công khai theo từng hòm thư, kèm tên đơn vị phụ trách và địa điểm.
-- Tra cứu trạng thái xử lý bằng `FeedbackID`, dạng `SD330-BOX0001-000001-K7QM4XTP`. Tám ký tự cuối là ngẫu nhiên để người khác không đoán được mã.
+- Xem góp ý công khai theo từng hòm thư, kèm địa điểm. Tên đơn vị phụ trách mặc định ẩn, ADMIN có thể bật trong Cài đặt.
+- Tra cứu trạng thái xử lý bằng `FeedbackID`, dạng `SD330-BOX0001-000001-K7QM4XTP`. Tiền tố đổi được trong Cài đặt, mã đã cấp vẫn dùng được. Tám ký tự cuối là ngẫu nhiên để người khác không đoán được mã.
 - Xem được nội dung và phản hồi khi góp ý đã `RESOLVED` hoặc `REJECTED`, kể cả khi không công khai. Khi đang xử lý, chỉ hiển thị mã, hòm thư, trạng thái và thời gian.
 - Mã cũ không có đuôi ngẫu nhiên vẫn tra cứu được trạng thái, nhưng chỉ hiển thị nội dung và phản hồi khi góp ý đã `RESOLVED` và được công khai.
 
 ### Người xem góp ý công khai
 - Xem danh sách góp ý đã được giải quyết và được đánh dấu công khai.
 - Lọc theo hòm thư, tìm kiếm từ khóa và chuyển trang.
-- Chỉ góp ý có trạng thái hiện tại `RESOLVED` và `IsPublic = TRUE` mới được hiển thị công khai.
+- Chỉ góp ý đang `RESOLVED` và đã được duyệt công khai mới hiển thị.
 
 ### Khu vực quản trị
 - Đăng nhập bằng tài khoản được cấp.
@@ -36,7 +36,9 @@
 - Kiến nghị góp ý vượt thẩm quyền lên phòng ban cấp trên.
 - Theo dõi thời hạn xử lý và lịch sử chuyển xử lý.
 - Cập nhật trạng thái, phản hồi và quản lý việc công khai góp ý.
-- Quản lý đơn vị và tài khoản (chỉ ADMIN).
+- Quản lý đơn vị, tài khoản và cài đặt (chỉ ADMIN).
+- **Duyệt trước khi công khai:** STAFF bấm công khai thì góp ý chuyển sang "Chờ duyệt"; ADMIN duyệt mới hiện. Phản hồi mới của STAFF trên góp ý đang công khai cũng phải duyệt lại. ADMIN có thể tắt bước này trong Cài đặt.
+- Nhắc người duyệt khi nội dung có cụm từ giống phiên hiệu, vị trí hoặc số điện thoại. Việc nhắc là tự động nên có thể sót, vẫn cần đọc kỹ.
 
 Trạng thái góp ý:
 
@@ -47,7 +49,7 @@ Trạng thái góp ý:
 | `RESOLVED` | Đã giải quyết |
 | `REJECTED` | Từ chối xử lý |
 
-Người có quyền xử lý có thể chuyển góp ý giữa **bất kỳ** trạng thái nào, không bắt buộc theo thứ tự. Mỗi lần thay đổi được ghi vào sheet `StatusHistory`. Nếu góp ý đang công khai bị chuyển khỏi `RESOLVED`, góp ý sẽ không còn hiển thị công khai.
+Người có quyền xử lý có thể chuyển góp ý giữa **bất kỳ** trạng thái nào, không bắt buộc theo thứ tự. Mỗi lần thay đổi được ghi vào bảng `status_history`. Nếu góp ý đang công khai bị chuyển khỏi `RESOLVED`, góp ý sẽ không còn hiển thị công khai.
 
 Vai trò:
 - **ADMIN:** quản lý hệ thống, đơn vị, tài khoản, hòm thư; phân công và xử lý mọi góp ý.
@@ -66,191 +68,115 @@ Lưu ý:
 - Đổi đơn vị phụ trách chỉ áp dụng cho góp ý mới; góp ý đã phân công vẫn ở đơn vị cũ.
 - Lý do kiến nghị và ý kiến chỉ đạo là nội bộ, người gửi góp ý không xem được.
 - Góp ý quá hạn được tô đỏ và nhắc ở trang tổng quan; hệ thống chưa gửi email hay tin nhắn.
-- Quyền được kiểm tra trong Apps Script, không chỉ ở giao diện. Thời hạn được đặt bằng `UNIT_DEADLINE_DAYS` và `DEPARTMENT_DEADLINE_DAYS` trong `Code.gs`.
+- Quyền được kiểm tra lại từ cơ sở dữ liệu ở mỗi thao tác, không chỉ ở giao diện. Thời hạn được đặt bằng `UNIT_DEADLINE` và `DEPARTMENT_DEADLINE` trong `src/lib/backend/common.ts`.
 
 ## 3. Kiến trúc tổng quan
 
 ```text
-Người dùng / Nhân viên
-        |
+Trình duyệt (cache SWR)
+        |  HTTPS
         v
-   Next.js (UI + API)
-        |
-        | HMAC-SHA256 signed request
+Next.js: trang và API
+        |-- cache máy chủ: chỉ dữ liệu công khai
         v
- Google Apps Script Web App
-        |
+src/lib/backend: kiểm tra quyền, nghiệp vụ, transaction
+        |  TLS
         v
-    Google Sheets
+PostgreSQL
 ```
 
-Next.js giữ các thông tin bí mật ở phía máy chủ, ký request trước khi gọi Apps Script. Apps Script xác minh chữ ký, thời gian và nonce trước khi xử lý action.
+### Cache
+
+| Dữ liệu | Ở máy chủ | Ở trình duyệt |
+|---|---|---|
+| Cài đặt, hòm thư đang hoạt động | 1 giờ | Theo trang |
+| Góp ý công khai | 5 phút | 60 giây |
+| Dữ liệu quản trị | Không cache | 30 giây, trong bộ nhớ của tab |
+| Tra cứu theo mã, phiên đăng nhập | Không cache | Không cache |
+
+- Khi dữ liệu thay đổi qua ứng dụng, cache máy chủ liên quan bị xóa ngay. **Sửa thẳng trong cơ sở dữ liệu thì trang công khai có thể hiện dữ liệu cũ tới 1 giờ.**
+- Hết thời gian cache, trình duyệt vẫn hiện dữ liệu cũ trong lúc lấy bản mới.
+- Đăng xuất sẽ xóa cache của trình duyệt.
 
 ## 4. Yêu cầu trước khi cài đặt
 
-- Node.js 20.9 trở lên.
-- npm.
-- Tài khoản Google có quyền tạo Google Sheets và Google Apps Script.
-- Tài khoản GitHub (nếu clone mã nguồn).
-- Tài khoản Vercel (nếu triển khai trực tuyến).
+- Node.js 22 trở lên.
+- Một cơ sở dữ liệu PostgreSQL 14 trở lên, mã hóa UTF-8.
 
-## 5. Cài đặt ứng dụng Next.js
+## 5. Cài đặt
 
-### Bước 1: Clone repository
+### Bước 1: Tạo cơ sở dữ liệu
+
+Với Neon: tạo project mới, chọn vùng **AWS Asia Pacific (Singapore)**, rồi sao chép chuỗi **Pooled connection**.
+
+### Bước 2: Lấy mã nguồn và cài thư viện
 
 ```bash
 git clone https://github.com/coder-cntt/qr-feedback-systems.git
 cd qr-feedback-systems
-```
-
-### Bước 2: Cài đặt thư viện
-
-```bash
 npm install
 ```
 
 ### Bước 3: Tạo biến môi trường
 
-Sao chép `env.example` thành `.env.local` tại thư mục gốc rồi điền giá trị thật:
+Sao chép `env.example` thành `.env.local` rồi điền:
 
-```env
-APPS_SCRIPT_WEB_APP_URL=https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec
-APPS_SCRIPT_SHARED_SECRET=YOUR_LONG_RANDOM_SECRET
-SESSION_SECRET=YOUR_64_CHARACTER_HEX_SECRET
-```
-
-Ý nghĩa:
-
-| Biến | Mô tả |
+| Biến | Ý nghĩa |
 |---|---|
-| `APPS_SCRIPT_WEB_APP_URL` | URL Web App của Google Apps Script, thường kết thúc bằng `/exec`. |
-| `APPS_SCRIPT_SHARED_SECRET` | Bí mật dùng chung giữa Next.js và Apps Script. Phải trùng với Script Property `API_SHARED_SECRET`. |
-| `SESSION_SECRET` | Khóa ký session của Next.js, phải gồm đúng 64 ký tự hexadecimal. |
+| `DATABASE_URL` | Chuỗi kết nối PostgreSQL |
+| `SESSION_SECRET` | 64 ký tự hex, dùng để ký phiên đăng nhập |
 
-Có thể tạo `SESSION_SECRET` bằng lệnh:
+### Bước 4: Tạo bảng
 
 ```bash
-openssl rand -hex 32
+npm run db:migrate
 ```
 
-Tạo một giá trị bí mật ngẫu nhiên đủ mạnh cho `APPS_SCRIPT_SHARED_SECRET`. Không sử dụng cùng một khóa cho hai biến.
+Nếu không chạy được lệnh, dán nội dung `db/migrations/001_init.sql` vào **SQL Editor** của Neon rồi bấm Run.
 
-**Bảo mật:**
-- Không commit `.env.local` lên Git.
-- Không chia sẻ các giá trị secret trong ảnh chụp màn hình, mã nguồn frontend hoặc tài liệu công khai.
-- Khi triển khai Vercel, khai báo ba biến trên trong Project Settings → Environment Variables.
-- Nếu thay đổi secret, phải cập nhật đồng bộ ở cả Vercel và Apps Script.
+### Bước 5: Đưa dữ liệu vào
 
-### Bước 4: Chạy ứng dụng ở môi trường phát triển
+Chọn **một** trong hai cách, đều cần cơ sở dữ liệu còn trống:
+
+```bash
+# Dữ liệu thử với tên đơn vị giả. In ra mật khẩu ngẫu nhiên một lần.
+npm run db:seed
+
+# Dữ liệu cũ từ Google Sheets, xem mục 6.
+npm run db:import -- duong-dan/file.xlsx
+```
+
+### Bước 6: Chạy
 
 ```bash
 npm run dev
 ```
 
-Mở [http://localhost:3000](http://localhost:3000).
+Mở `http://localhost:3000/api/health`; `success: true` là đã kết nối được cơ sở dữ liệu.
 
-### Bước 5: Kiểm tra kết nối Apps Script
+## 6. Chuyển dữ liệu từ Google Sheets
 
-Sau khi cấu hình URL và secret, truy cập:
+1. Tạm ngừng nhận góp ý ở bản cũ để không sót dữ liệu.
+2. Trong Google Sheets, chọn **Tệp → Tải xuống → Microsoft Excel (.xlsx)**.
+3. Kiểm tra trước, chưa ghi gì:
 
-```text
-/api/health
-```
+   ```bash
+   npm run db:import -- duong-dan/file.xlsx --dry-run
+   ```
 
-Ví dụ chạy local: [http://localhost:3000/api/health](http://localhost:3000/api/health).
+4. Xem phần "Đối chiếu" và "Cần xem lại", rồi chạy lại không có `--dry-run`.
 
-Kết quả thành công có `success: true` và thông tin phiên bản Apps Script. Nếu lỗi, kiểm tra URL Web App, secret và quyền triển khai Apps Script.
-
-## 6. Cấu hình Google Sheets và Apps Script
-
-Google Sheets là nơi lưu dữ liệu; Google Apps Script cung cấp các API backend để Next.js đọc và ghi dữ liệu.
-
-### Bước 1: Chuẩn bị Google Sheets
-
-Tạo một Spreadsheet dành riêng cho hệ thống. Có thể tải file mẫu `app-script/QR_Feedback_Database_example.xlsx` lên Google Drive và chuyển thành Google Sheets; file đã có sẵn các sheet và tiêu đề cột cần thiết:
-
-| Sheet | Các cột |
-|---|---|
-| `Mailboxes` | MailboxID, Name, Description, Location, Status, UnitID |
-| `Feedbacks` | FeedbackID, MailboxID, Content, Status, IsPublic, CreatedAt, UpdatedAt, RespondedAt, AssignedUnitID, OwnerUnitID, EscalationState, EscalationCount, DueAt; các cột SenderName, SenderPhone, SenderRank, SenderUnit được tự thêm khi có góp ý mới |
-| `Responses` | ResponseID, FeedbackID, AdminID, Content, CreatedAt |
-| `Users` | UserID, Username, PasswordHash, FullName, Role, Status, CreatedAt, UnitID |
-| `StatusHistory` | HistoryID, FeedbackID, OldStatus, NewStatus, ChangedBy, Note, CreatedAt |
-| `Units` | UnitID, Name, Description, Status, CreatedAt, Type |
-| `AssignmentHistory` | HistoryID, FeedbackID, FromUnitID, ToUnitID, ChangedBy, Note, CreatedAt, Action |
-
-Không đổi tên sheet hoặc cột nếu chưa cập nhật mã tương ứng.
-
-### Bước 2: Chuẩn bị mã nguồn Apps Script
-
-Mã Apps Script nằm trong thư mục `app-script/`:
-
-- `Config.gs`: tên các sheet, phiên bản và múi giờ.
-- `Code.gs`: toàn bộ API backend.
-
-Các bước cài đặt:
-
-1. Trong Spreadsheet, mở **Extensions → Apps Script**.
-2. Tạo hai file `Config.gs` và `Code.gs`, sao chép nội dung tương ứng từ repository.
-3. Cấu hình Script Property theo hướng dẫn bên dưới.
-
-Thay đổi trong `app-script/` không tự cập nhật lên Google. Mỗi khi sửa, phải sao chép lại và cập nhật deployment để tương thích với Next.js.
-
-### Bước 3: Cấu hình Script Properties
-
-Trong Apps Script, mở **Project Settings → Script Properties**, thêm:
-
-| Property | Giá trị |
-|---|---|
-| `API_SHARED_SECRET` | Giá trị giống hệt `APPS_SCRIPT_SHARED_SECRET` ở Next.js/Vercel. |
-
-Không đặt secret trực tiếp trong mã nguồn Apps Script.
-
-### Bước 4: Kiểm tra và triển khai Web App
-
-1. Chạy hàm `testConnection` trong Apps Script và xác nhận không thiếu Sheet.
-2. Deploy → New deployment → Web app.
-3. Chọn cấu hình thực thi và quyền truy cập phù hợp với cách vận hành của hệ thống.
-4. Sao chép URL Web App có đuôi `/exec`.
-5. Đặt URL đó vào `APPS_SCRIPT_WEB_APP_URL`.
-6. Nếu cập nhật mã Apps Script sau này, cập nhật deployment để URL mà ứng dụng đang sử dụng trỏ tới phiên bản mới nhất.
-
-Không công khai thông tin bí mật; URL Web App không thay thế cơ chế xác thực HMAC.
-
-### Nâng cấp Google Sheets
-
-Làm các bước này mỗi khi cập nhật từ bản cũ:
-
-1. Sao lưu Google Sheets.
-2. Chép **cả** `Config.gs` và `Code.gs` mới vào Apps Script.
-3. Chọn hàm `setupUnitAssignment` và bấm **Run**. Hàm thêm các sheet và cột còn thiếu, tạo sẵn các đơn vị trong `DEFAULT_UNITS`, đặt thời hạn 7 ngày cho góp ý đang mở. Dữ liệu cũ được giữ nguyên và có thể chạy lại nhiều lần.
-4. Cập nhật deployment Apps Script (**New version**), rồi deploy Next.js.
-5. ADMIN kiểm tra đơn vị tại `/quan-tri/don-vi`, gán đơn vị cho tài khoản STAFF tại `/quan-tri/tai-khoan` và gán hòm thư cho đơn vị tại `/quan-tri/hom-thu`.
-
-Cho đến khi được gán đơn vị, tài khoản STAFF chỉ xem được góp ý.
+Số lượng không khớp thì không có gì được ghi. Mật khẩu và mã tra cứu cũ vẫn dùng được; mọi người cần đăng nhập lại. File `.xlsx` chứa mật khẩu đã băm và thông tin người gửi, hãy xóa sau khi chuyển xong và không đưa lên GitHub.
 
 ## 7. Tạo và quản lý tài khoản quản trị
 
-Tài khoản quản trị được lưu trong dữ liệu người dùng của Google Sheets và được xác thực thông qua Apps Script.
+Tạo ADMIN đầu tiên, hoặc đặt lại mật khẩu khi quên:
 
-- Tài khoản phải có trạng thái `ACTIVE`.
-- Vai trò hợp lệ là `ADMIN` hoặc `STAFF`.
-- Mật khẩu được lưu dưới dạng hash `scrypt`, không lưu mật khẩu thuần.
-- Mật khẩu cần tối thiểu 12 ký tự.
+```bash
+npm run db:admin -- ten.dang.nhap "Họ và tên"
+```
 
-Tạo tài khoản ADMIN đầu tiên:
-
-1. Chạy lệnh sau và nhập mật khẩu (mật khẩu không hiện trên màn hình):
-
-   ```bash
-   node scripts/create-admin-hash.mjs
-   ```
-
-2. Thêm một dòng vào sheet `Users`: `UserID` là một mã duy nhất, `Username` viết thường, `PasswordHash` là chuỗi vừa tạo, điền `FullName`, `Role` là `ADMIN`, `Status` là `ACTIVE`, `CreatedAt` là ngày tạo.
-
-Không nhập mật khẩu thuần vào Sheet. Sau đó ADMIN tạo các tài khoản STAFF tại `/quan-tri/tai-khoan`.
-
-Truy cập trang đăng nhập tại `/dang-nhap`. Khu vực quản trị nằm tại `/quan-tri`.
+Mật khẩu được nhập ẩn, tối thiểu 12 ký tự. Sau đó ADMIN tạo tài khoản STAFF tại `/quan-tri/tai-khoan`. Khóa tài khoản hoặc đổi mật khẩu sẽ hủy ngay mọi phiên đăng nhập cũ.
 
 ## 8. Các trang sử dụng
 
@@ -266,7 +192,8 @@ Truy cập trang đăng nhập tại `/dang-nhap`. Khu vực quản trị nằm 
 | `/quan-tri/hom-thu` | Quản lý hòm thư, đơn vị phụ trách và mã QR |
 | `/quan-tri/don-vi` | Quản lý đơn vị và phòng ban (chỉ ADMIN) |
 | `/quan-tri/tai-khoan` | Quản lý tài khoản (chỉ ADMIN) |
-| `/api/health` | Kiểm tra kết nối Next.js và Apps Script |
+| `/quan-tri/cai-dat` | Tên, logo, tiền tố mã và quy tắc công khai (chỉ ADMIN) |
+| `/api/health` | Kiểm tra kết nối cơ sở dữ liệu |
 
 Một số trang quản trị yêu cầu đăng nhập và quyền phù hợp.
 
@@ -277,9 +204,12 @@ Chạy các lệnh:
 ```bash
 npm run lint
 npm run build
+npm test
 ```
 
-Nếu cả hai lệnh hoàn tất thành công, có thể đưa mã nguồn lên GitHub và triển khai.
+`npm test` cần biến `TEST_DATABASE_URL` trỏ tới một cơ sở dữ liệu riêng có chữ `test` trong tên. **Toàn bộ dữ liệu ở đó bị xóa mỗi lần chạy.**
+
+Nếu các lệnh hoàn tất thành công, có thể đưa mã nguồn lên GitHub và triển khai.
 
 ## 10. Triển khai lên Vercel
 
@@ -287,20 +217,22 @@ Nếu cả hai lệnh hoàn tất thành công, có thể đưa mã nguồn lên
 2. Đăng nhập Vercel và tạo project từ repository.
 3. Chọn framework Next.js.
 4. Thêm các biến môi trường:
-   - `APPS_SCRIPT_WEB_APP_URL`
-   - `APPS_SCRIPT_SHARED_SECRET`
+   - `DATABASE_URL`
    - `SESSION_SECRET`
 5. Deploy.
 6. Mở `https://<your-domain>/api/health` để kiểm tra kết nối backend.
 7. Thử gửi góp ý, tra cứu FeedbackID và đăng nhập quản trị.
+
+`vercel.json` đặt máy chủ ở Singapore (`sin1`), nên tạo cơ sở dữ liệu cùng vùng để truy vấn nhanh. Dùng cơ sở dữ liệu khác nhau cho **Production** và **Preview**.
 
 Khi thay đổi biến môi trường trên Vercel, cần redeploy để bản triển khai mới nhận cấu hình.
 
 ## 11. Cấu trúc thư mục chính
 
 ```text
-app-script/              # Mã Google Apps Script và file Sheets mẫu
-scripts/                 # Tạo PasswordHash cho ADMIN
+db/migrations/           # Cấu trúc bảng, chạy theo thứ tự tên file
+scripts/                 # Tạo bảng, dữ liệu thử, chuyển dữ liệu, tạo ADMIN
+tests/                   # Kiểm thử nghiệp vụ trên PostgreSQL thật
 src/
 ├── app/
 │   ├── api/             # API routes của Next.js
@@ -311,16 +243,18 @@ src/
 ├── components/          # Thành phần giao diện
 └── lib/
     ├── admin-api.ts     # Khung xử lý API quản trị
-    ├── admin-client.ts  # Gọi API từ giao diện quản trị
+    ├── admin-client.ts  # Gọi API và cache ở trình duyệt
     ├── api-error.ts     # Đổi errorCode thành HTTP status
-    ├── app-script.ts    # Gọi Apps Script qua HMAC
+    ├── backend/         # Nghiệp vụ và truy vấn, vào qua callBackend()
+    ├── db.ts            # Kết nối và transaction
+    ├── public-data.ts   # Cache máy chủ cho dữ liệu công khai
     ├── auth.ts          # Xác thực và quản lý session
     └── security.ts      # Hash mật khẩu, ký và xác minh session
 ```
 
 ## 12. Thông báo lỗi
 
-Khi có lỗi, Apps Script trả `success: false` kèm `errorCode` và `message` tiếng Việt. Next.js hiển thị `message` và chọn HTTP status theo `errorCode`:
+Khi có lỗi, `callBackend()` trả `success: false` kèm `errorCode` và `message` tiếng Việt. Next.js hiển thị `message` và chọn HTTP status theo `errorCode`:
 
 | errorCode | HTTP | Trường hợp |
 |---|---|---|
@@ -329,23 +263,23 @@ Khi có lỗi, Apps Script trả `success: false` kèm `errorCode` và `message`
 | `FORBIDDEN` | 403 | Không đủ quyền hoặc tài khoản bị khóa |
 | `NOT_FOUND` | 404 | Không tìm thấy góp ý, hòm thư hoặc tài khoản |
 | `CONFLICT` | 409 | Trùng username, hòm thư ngừng hoạt động... |
-| `SYSTEM_ERROR` | 502 | Lỗi cấu hình hoặc nội bộ, như thiếu sheet, thiếu cột |
+| `SYSTEM_ERROR` | 502 | Lỗi cấu hình hoặc nội bộ, như mất kết nối cơ sở dữ liệu |
 | `BUSY` | 503 | Hệ thống đang bận |
-| `SETUP_REQUIRED` | 503 | Chưa chép `Config.gs` mới hoặc chưa chạy `setupUnitAssignment` |
+| `SETUP_REQUIRED` | 503 | Chưa chạy `npm run db:migrate` |
 
-Với `SYSTEM_ERROR`, người dùng chỉ thấy thông báo chung. Xem nguyên nhân chi tiết tại **Apps Script → Executions**.
+Với `SYSTEM_ERROR`, người dùng chỉ thấy thông báo chung. Xem nguyên nhân chi tiết trong log của Vercel hoặc của máy chủ.
 
-Trong `Code.gs`, dùng `throw apiError_(errorCode, message)` cho lỗi cần báo người dùng và `throw new Error(...)` cho lỗi nội bộ.
+Trong `src/lib/backend`, dùng `throw new AppError(errorCode, message)` cho lỗi cần báo người dùng và `throw new Error(...)` cho lỗi nội bộ.
 
 ## 13. Lưu ý vận hành và bảo mật
 
-- Luôn giữ `APPS_SCRIPT_SHARED_SECRET` và `SESSION_SECRET` ở phía server.
-- Không cho trình duyệt gọi trực tiếp Apps Script.
+- Luôn giữ `DATABASE_URL` và `SESSION_SECRET` ở phía server.
 - Không chia sẻ tài khoản ADMIN cho người không có trách nhiệm quản trị.
-- Sao lưu Google Sheets định kỳ.
-- Khi sửa action hoặc cấu trúc dữ liệu trong Apps Script, kiểm tra tính tương thích với các API Next.js trước khi deploy.
-- Chỉ công khai góp ý đã được giải quyết và được bật quyền công khai.
-- Kiểm tra `/api/health` sau mỗi lần thay đổi deployment Apps Script hoặc cấu hình môi trường.
+- Sao lưu hằng ngày và cất ngoài dịch vụ đang dùng: `pg_dump "$DATABASE_URL" --format=custom --file=sao-luu.dump`. Thử khôi phục định kỳ bằng `pg_restore`.
+- Muốn đổi cấu trúc bảng, thêm file mới trong `db/migrations`, không sửa file đã chạy.
+- Giới hạn lượt gửi trong 10 phút: 5 lượt mỗi thiết bị, 60 lượt mỗi địa chỉ mạng. Địa chỉ mạng và mã thiết bị chỉ lưu dạng băm, tách khỏi góp ý.
+- Chỉ công khai góp ý đã được giải quyết và được duyệt công khai.
+- Kiểm tra `/api/health` sau mỗi lần thay đổi cấu hình môi trường.
 
 ---
 

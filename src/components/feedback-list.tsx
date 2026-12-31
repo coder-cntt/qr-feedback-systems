@@ -3,18 +3,13 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type FormEvent,
-} from "react";
+import { useState, type FormEvent } from "react";
 
 import AssignUnitForm from "@/components/assign-unit-form";
-import { FEEDBACK_UPDATED_EVENT } from "@/components/pending-feedback-notice";
 import { useSnackbar } from "@/components/snackbar";
-import { useUnits } from "@/lib/admin-client";
+import { refreshData, useAdminData, useUnits } from "@/lib/admin-client";
 import { ESCALATION_LABELS, getDeadline } from "@/lib/deadline";
+import { VISIBILITY_LABELS, type Visibility } from "@/lib/visibility";
 import {
   getFeedbackStatusClass,
   getFeedbackStatusLabel,
@@ -31,7 +26,7 @@ type FeedbackItem = {
   dueAt: string | null;
   content: string;
   status: string;
-  isPublic: boolean;
+  visibility: Visibility;
   createdAt: string | null;
   updatedAt: string | null;
   respondedAt: string | null;
@@ -70,6 +65,7 @@ const VIEW_OPTIONS = [
   { value: "PENDING", label: "Kiến nghị chờ trả lời" },
   { value: "ESCALATED", label: "Đã kiến nghị cấp trên" },
   { value: "ADMIN_REVIEW", label: "Chờ ADMIN quyết định" },
+  { value: "APPROVAL", label: "Chờ duyệt công khai" },
 ];
 
 function formatDate(value: string | null) {
@@ -97,7 +93,6 @@ export default function FeedbackList({
 }: FeedbackListProps) {
   const { units } = useUnits();
   const { snackbar, showSnackbar } = useSnackbar();
-  const [items, setItems] = useState<FeedbackItem[]>([]);
   const [keyword, setKeyword] = useState("");
   const [appliedKeyword, setAppliedKeyword] = useState("");
 
@@ -126,83 +121,22 @@ export default function FeedbackList({
     setPage(1);
   }
 
-  const [total, setTotal] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
-
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const loadFeedbacks = useCallback(
-    async (signal?: AbortSignal) => {
-      setLoading(true);
-      setError("");
-
-      try {
-        const params = new URLSearchParams({
-          page: String(page),
-          pageSize: "10",
-          keyword: appliedKeyword,
-          status,
-          unitId: unit,
-          view,
-        });
-
-        const response = await fetch(
-          `/api/admin/feedback?${params.toString()}`,
-          {
-            method: "GET",
-            cache: "no-store",
-            signal,
-          }
-        );
-
-        const result =
-          (await response.json()) as FeedbackResponse;
-
-        if (!response.ok || !result.success) {
-          throw new Error(
-            result.message || "Không thể tải danh sách góp ý."
-          );
-        }
-
-        setItems(result.items || []);
-        setTotal(result.pagination?.total || 0);
-        setTotalPages(result.pagination?.totalPages || 0);
-
-      } catch (err) {
-        if (
-          err instanceof Error &&
-          err.name === "AbortError"
-        ) {
-          return;
-        }
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Đã xảy ra lỗi khi tải dữ liệu."
-        );
-
-        setItems([]);
-        setTotal(0);
-        setTotalPages(0);
-
-      } finally {
-        if (!signal?.aborted) {
-          setLoading(false);
-        }
-      }
-    },
-    [page, appliedKeyword, status, unit, view]
+  const query = new URLSearchParams({
+    page: String(page),
+    pageSize: "10",
+    keyword: appliedKeyword,
+    status,
+    unitId: unit,
+    view,
+  });
+  // Giữ danh sách cũ trên màn hình trong lúc tải trang hoặc bộ lọc mới.
+  const { data, loading, refreshing, error } = useAdminData<FeedbackResponse>(
+    `/api/admin/feedback?${query}`,
+    { keepPreviousData: true }
   );
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    void loadFeedbacks(controller.signal);
-
-    return () => controller.abort();
-  }, [loadFeedbacks]);
+  const items = data?.items ?? [];
+  const total = data?.pagination?.total ?? 0;
+  const totalPages = data?.pagination?.totalPages ?? 0;
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -376,7 +310,7 @@ export default function FeedbackList({
 
           <button
             type="button"
-            onClick={() => void loadFeedbacks()}
+            onClick={() => void refreshData()}
             className="ml-2 font-semibold underline"
           >
             Thử lại
@@ -399,11 +333,11 @@ export default function FeedbackList({
 
           <button
             type="button"
-            onClick={() => void loadFeedbacks()}
-            disabled={loading}
+            onClick={() => void refreshData()}
+            disabled={refreshing}
             className="min-h-11 w-full rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 sm:w-auto"
           >
-            Làm mới
+            {refreshing ? "Đang cập nhật..." : "Làm mới"}
           </button>
         </div>
 
@@ -411,7 +345,7 @@ export default function FeedbackList({
           <div className="p-12 text-center text-sm text-slate-500">
             Đang tải danh sách góp ý...
           </div>
-        ) : error ? (
+        ) : error && !data ? (
           <div className="p-10 text-center text-sm text-slate-500">
             Không thể hiển thị dữ liệu.
           </div>
@@ -464,6 +398,12 @@ export default function FeedbackList({
                         </span>
                       )}
 
+                      {item.visibility !== "PRIVATE" && (
+                        <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
+                          {VISIBILITY_LABELS[item.visibility]}
+                        </span>
+                      )}
+
                       {deadline && (
                         <span
                           className={`rounded-full border px-3 py-1 text-xs font-medium ${deadline.className}`}
@@ -507,10 +447,7 @@ export default function FeedbackList({
                           units={units}
                           onDone={(text) => {
                             showSnackbar(text);
-                            window.dispatchEvent(
-                              new Event(FEEDBACK_UPDATED_EVENT)
-                            );
-                            return loadFeedbacks();
+                            return refreshData();
                           }}
                         />
                       </div>
@@ -533,7 +470,7 @@ export default function FeedbackList({
         )}
 
         {/* Phân trang */}
-        {!loading && !error && totalPages > 0 && (
+        {totalPages > 0 && (
           <div className="flex flex-col gap-3 border-t border-slate-200 p-5 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-slate-500">
               Trang {page} / {totalPages}
