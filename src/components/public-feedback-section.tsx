@@ -264,20 +264,20 @@ function FeedbackCard({
   );
 }
 
-/** Đơn vị phụ trách và địa điểm đặt hòm thư. */
+/** Đơn vị phụ trách và địa điểm đặt hòm thư, trên cùng một dòng. */
 function MailboxPlace({ mailbox }: { mailbox: Mailbox }) {
-  return (
-    <>
-      {mailbox.unitName && (
-        <p className="break-words text-sm font-semibold text-primary">
-          {mailbox.unitName}
-        </p>
-      )}
+  if (!mailbox.unitName && !mailbox.location) return null;
 
-      {mailbox.location && (
-        <p className="break-words text-xs text-slate-600">{mailbox.location}</p>
+  return (
+    <p className="break-words text-sm text-slate-600">
+      {mailbox.unitName && (
+        <strong className="font-semibold text-primary">
+          {mailbox.unitName}
+        </strong>
       )}
-    </>
+      {mailbox.unitName && mailbox.location && " · "}
+      {mailbox.location}
+    </p>
   );
 }
 
@@ -484,7 +484,7 @@ export default function PublicFeedbackSection({
 
         <form
           onSubmit={handleSearch}
-          className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:grid-cols-[1fr_260px_auto]"
+          className="mb-4 grid grid-cols-[minmax(0,1fr)_auto] gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm sm:grid-cols-[1fr_260px_auto] lg:grid-cols-[1fr_400px_auto]"
         >
           <input
             type="search"
