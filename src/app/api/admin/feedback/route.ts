@@ -3,6 +3,7 @@ import { connection, NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth";
+import { getErrorStatus } from "@/lib/api-error";
 import { callAppsScript } from "@/lib/app-script";
 
 const FEEDBACK_STATUSES = [
@@ -21,6 +22,9 @@ type AdminFeedbackItem = {
   location: string;
   assignedUnitId: string;
   assignedUnitName: string;
+  ownerUnitName: string;
+  escalationState: string;
+  dueAt: string | null;
   canProcess: boolean;
   content: string;
   status: FeedbackStatus;
@@ -131,8 +135,10 @@ export async function GET(request: Request) {
 
     const unitId = (searchParams.get("unitId") || "").trim();
 
-    if (unitId.length > 100) {
-      return jsonError("Mã đơn vị không hợp lệ.", 400);
+    const view = (searchParams.get("view") || "").trim();
+
+    if (unitId.length > 100 || view.length > 100) {
+      return jsonError("Bộ lọc không hợp lệ.", 400);
     }
 
     if (mailboxId.length > 100) {
@@ -163,19 +169,14 @@ export async function GET(request: Request) {
         mailboxId,
         status,
         unitId,
+        view,
         actorUserId: user.userId,
       }
     );
 
     if (!result.success) {
       const statusCode =
-        result.errorCode === "UNAUTHORIZED"
-          ? 401
-          : result.errorCode === "FORBIDDEN"
-            ? 403
-            : result.errorCode === "INVALID_INPUT"
-              ? 400
-              : 502;
+        getErrorStatus(result.errorCode, 502);
 
       return jsonError(
         result.message || "Không thể tải danh sách góp ý.",

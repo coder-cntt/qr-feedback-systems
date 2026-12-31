@@ -35,6 +35,10 @@ type AdminFeedbackResponse = {
     REJECTED: number;
     UNASSIGNED?: number;
     MY_UNIT_OPEN?: number;
+    OVERDUE?: number;
+    PENDING?: number;
+    ADMIN_REVIEW?: number;
+    ESCALATED?: number;
   };
   viewer?: {
     role: string;
@@ -94,29 +98,61 @@ export default async function AdminDashboardPage() {
   }
 
   const stats = data?.stats;
-  const unassigned = stats?.UNASSIGNED ?? 0;
-  const myUnitOpen = stats?.MY_UNIT_OPEN ?? 0;
   const unitName = data?.viewer?.unitName || "";
+  const count = (value: number | undefined) =>
+    (value ?? 0).toLocaleString("vi-VN");
 
-  const notice = isAdmin
-    ? {
-        text: unassigned
-          ? `Có ${unassigned.toLocaleString("vi-VN")} góp ý cần xử lý chưa được phân công đơn vị.`
-          : "Tất cả góp ý cần xử lý đã được phân công.",
-        href: unassigned ? "/quan-tri/danh-sach?unit=NONE" : "",
-        action: "Phân công ngay",
-      }
-    : unitName
-      ? {
-          text: `${unitName}: ${myUnitOpen.toLocaleString("vi-VN")} góp ý cần xử lý.`,
-          href: "/quan-tri/danh-sach",
-          action: "Xem góp ý của đơn vị",
-        }
-      : {
-          text: "Tài khoản của bạn chưa được gán đơn vị nên chỉ có thể xem góp ý. Vui lòng liên hệ ADMIN.",
-          href: "",
-          action: "",
-        };
+  const notices = [
+    {
+      show: isAdmin && Boolean(stats?.UNASSIGNED),
+      text: `${count(stats?.UNASSIGNED)} góp ý chưa có đơn vị phụ trách. Hãy gán đơn vị cho hòm thư.`,
+      href: "/quan-tri/hom-thu",
+      action: "Gán hòm thư",
+      urgent: false,
+    },
+    {
+      show: isAdmin && Boolean(stats?.ADMIN_REVIEW),
+      text: `${count(stats?.ADMIN_REVIEW)} góp ý bị kiến nghị nhiều lần, chờ bạn quyết định nơi xử lý.`,
+      href: "/quan-tri/danh-sach?unit=&view=ADMIN_REVIEW",
+      action: "Quyết định",
+      urgent: true,
+    },
+    {
+      show: Boolean(stats?.OVERDUE),
+      text: `${count(stats?.OVERDUE)} góp ý đã quá hạn xử lý.`,
+      href: "/quan-tri/danh-sach?view=OVERDUE",
+      action: "Xem góp ý quá hạn",
+      urgent: true,
+    },
+    {
+      show: !isAdmin && Boolean(stats?.PENDING),
+      text: `${count(stats?.PENDING)} kiến nghị chờ ${unitName} trả lời.`,
+      href: "/quan-tri/danh-sach?view=PENDING",
+      action: "Trả lời kiến nghị",
+      urgent: false,
+    },
+    {
+      show: !isAdmin && Boolean(unitName),
+      text: `${unitName}: ${count(stats?.MY_UNIT_OPEN)} góp ý cần xử lý.`,
+      href: "/quan-tri/danh-sach",
+      action: "Xem góp ý của đơn vị",
+      urgent: false,
+    },
+    {
+      show: !isAdmin && Boolean(stats?.ESCALATED),
+      text: `${count(stats?.ESCALATED)} góp ý đơn vị đã kiến nghị cấp trên.`,
+      href: "/quan-tri/danh-sach?unit=&view=ESCALATED",
+      action: "Theo dõi",
+      urgent: false,
+    },
+    {
+      show: !isAdmin && !unitName,
+      text: "Tài khoản của bạn chưa được gán đơn vị nên chỉ có thể xem góp ý. Vui lòng liên hệ ADMIN.",
+      href: "",
+      action: "",
+      urgent: false,
+    },
+  ].filter((notice) => notice.show);
 
   const cards = [
   {
@@ -193,19 +229,32 @@ export default async function AdminDashboardPage() {
         </div>
       )}
 
-      {/* Phân công đơn vị */}
-      {!error && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-[#DCE4C8] bg-[#F5F7EF] p-5 sm:flex-row sm:items-center sm:justify-between">
-          <p className="font-semibold text-[#35451A]">{notice.text}</p>
-
-          {notice.href && (
-            <Link
-              href={notice.href}
-              className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-[#4B5320] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#384016]"
+      {/* Việc cần chú ý */}
+      {!error && notices.length > 0 && (
+        <div className="divide-y divide-[#E5EBD8] overflow-hidden rounded-2xl border border-[#DCE4C8] bg-white">
+          {notices.map((notice) => (
+            <div
+              key={notice.text}
+              className="flex flex-col gap-3 px-5 py-3 sm:flex-row sm:items-center sm:justify-between"
             >
-              {notice.action}
-            </Link>
-          )}
+              <p
+                className={`font-semibold ${
+                  notice.urgent ? "text-red-700" : "text-[#35451A]"
+                }`}
+              >
+                {notice.text}
+              </p>
+
+              {notice.href && (
+                <Link
+                  href={notice.href}
+                  className="admin-btn-secondary min-h-11 shrink-0"
+                >
+                  {notice.action}
+                </Link>
+              )}
+            </div>
+          ))}
         </div>
       )}
 

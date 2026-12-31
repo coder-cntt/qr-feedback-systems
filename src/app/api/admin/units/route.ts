@@ -19,6 +19,7 @@ export async function POST(request: NextRequest) {
     getData: (body) => ({
       name: text(body.name),
       description: text(body.description),
+      type: text(body.type),
     }),
   });
 }
@@ -34,6 +35,7 @@ export async function PATCH(request: NextRequest) {
       unitId: text(body.unitId),
       name: text(body.name),
       description: text(body.description),
+      type: text(body.type),
       status: text(body.status),
     }),
   });

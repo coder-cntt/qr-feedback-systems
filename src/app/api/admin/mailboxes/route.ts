@@ -26,6 +26,10 @@ type MailboxItem = {
   description: string;
   location: string;
   status: "ACTIVE" | "INACTIVE";
+  unitId: string;
+  unitName: string;
+  canEdit: boolean;
+  overdueCount: number;
   stats: MailboxStats;
 };
 
@@ -33,6 +37,7 @@ type MailboxResult = {
   success: boolean;
   message?: string;
   errorCode?: string;
+  viewer?: { role: string; unitId: string; unitName: string };
   total?: number;
   items?: MailboxItem[];
   mailbox?: MailboxItem;
@@ -131,6 +136,7 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
+      viewer: result.viewer,
       total: result.total || 0,
       items: result.items || [],
     });
@@ -201,6 +207,11 @@ export async function POST(request: NextRequest) {
         ? data.location.trim()
         : "";
 
+    const unitId =
+      typeof data.unitId === "string"
+        ? data.unitId.trim()
+        : undefined;
+
     if (!name) {
       return jsonError("Vui lòng nhập tên hòm thư.", 400);
     }
@@ -228,6 +239,7 @@ export async function POST(request: NextRequest) {
         name,
         description,
         location,
+        unitId,
       }
     );
 
@@ -320,6 +332,12 @@ export async function PATCH(request: NextRequest) {
         ? data.status.trim().toUpperCase()
         : "";
 
+    // Bỏ trống trường này để giữ nguyên đơn vị phụ trách.
+    const unitId =
+      typeof data.unitId === "string"
+        ? data.unitId.trim()
+        : undefined;
+
     if (!mailboxId || mailboxId.length > 100) {
       return jsonError("Mã hòm thư không hợp lệ.", 400);
     }
@@ -349,6 +367,7 @@ export async function PATCH(request: NextRequest) {
         description,
         location,
         status,
+        unitId,
       }
     );
 

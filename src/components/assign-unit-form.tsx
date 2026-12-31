@@ -13,6 +13,8 @@ type AssignUnitFormProps = {
   currentUnitId: string;
   units: Unit[];
   canUnassign?: boolean;
+  // Cho phép chọn lại đơn vị hiện tại (khi quyết định kiến nghị).
+  allowCurrent?: boolean;
   showNote?: boolean;
   onDone: (message: string) => void;
 };
@@ -23,6 +25,7 @@ export default function AssignUnitForm({
   currentUnitId,
   units,
   canUnassign = false,
+  allowCurrent = false,
   showNote = false,
   onDone,
 }: AssignUnitFormProps) {
@@ -32,7 +35,9 @@ export default function AssignUnitForm({
   const [error, setError] = useState("");
 
   const options = units.filter(
-    (unit) => unit.status === "ACTIVE" && unit.unitId !== currentUnitId
+    (unit) =>
+      unit.status === "ACTIVE" &&
+      (allowCurrent || unit.unitId !== currentUnitId)
   );
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -75,10 +80,19 @@ export default function AssignUnitForm({
         >
           <option value="">Chọn đơn vị tiếp nhận</option>
 
-          {options.map((unit) => (
-            <option key={unit.unitId} value={unit.unitId}>
-              {unit.name}
-            </option>
+          {[
+            { label: "Đơn vị", type: "UNIT" },
+            { label: "Phòng ban cấp trên", type: "DEPARTMENT" },
+          ].map((group) => (
+            <optgroup key={group.type} label={group.label}>
+              {options
+                .filter((unit) => unit.type === group.type)
+                .map((unit) => (
+                  <option key={unit.unitId} value={unit.unitId}>
+                    {unit.name}
+                  </option>
+                ))}
+            </optgroup>
           ))}
 
           {canUnassign && currentUnitId && (

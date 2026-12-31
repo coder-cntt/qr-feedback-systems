@@ -3,8 +3,7 @@ import { connection, NextRequest } from "next/server";
 import { runAdminAction, text } from "@/lib/admin-api";
 
 /**
- * Phân công góp ý cho đơn vị.
- * Apps Script kiểm tra quyền: ADMIN hoặc đơn vị đang phụ trách.
+ * ADMIN chuyển góp ý cho đơn vị hoặc phòng ban.
  */
 export async function PATCH(
   request: NextRequest,
@@ -16,6 +15,7 @@ export async function PATCH(
 
   return runAdminAction(request, {
     action: "assignFeedbackUnit",
+    adminOnly: true,
     getData: (body) => ({
       feedbackId,
       unitId: text(body.unitId),

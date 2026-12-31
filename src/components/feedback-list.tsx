@@ -14,6 +14,7 @@ import AssignUnitForm from "@/components/assign-unit-form";
 import { FEEDBACK_UPDATED_EVENT } from "@/components/pending-feedback-notice";
 import { useSnackbar } from "@/components/snackbar";
 import { useUnits } from "@/lib/admin-client";
+import { ESCALATION_LABELS, getDeadline } from "@/lib/deadline";
 import {
   getFeedbackStatusClass,
   getFeedbackStatusLabel,
@@ -26,6 +27,8 @@ type FeedbackItem = {
   location: string;
   assignedUnitId: string;
   assignedUnitName: string;
+  escalationState: string;
+  dueAt: string | null;
   content: string;
   status: string;
   isPublic: boolean;
@@ -59,6 +62,14 @@ const STATUS_OPTIONS = [
   { value: "IN_PROGRESS", label: "Đang xử lý" },
   { value: "RESOLVED", label: "Đã giải quyết" },
   { value: "REJECTED", label: "Đã từ chối" },
+];
+
+const VIEW_OPTIONS = [
+  { value: "", label: "Tất cả góp ý" },
+  { value: "OVERDUE", label: "Quá hạn" },
+  { value: "PENDING", label: "Kiến nghị chờ trả lời" },
+  { value: "ESCALATED", label: "Đã kiến nghị cấp trên" },
+  { value: "ADMIN_REVIEW", label: "Chờ ADMIN quyết định" },
 ];
 
 function formatDate(value: string | null) {
@@ -100,7 +111,11 @@ export default function FeedbackList({
 
   // STAFF mặc định xem góp ý của đơn vị mình; "unit=" là tất cả đơn vị.
   const unit = searchParams.get("unit") ?? (isAdmin ? "" : "MINE");
-  const filters = new URLSearchParams({ status, unit }).toString();
+  const requestedView = searchParams.get("view") || "";
+  const view = VIEW_OPTIONS.some((item) => item.value === requestedView)
+    ? requestedView
+    : "";
+  const filters = new URLSearchParams({ status, unit, view }).toString();
 
   const [page, setPage] = useState(1);
   const [pageFilters, setPageFilters] = useState(filters);
@@ -129,6 +144,7 @@ export default function FeedbackList({
           keyword: appliedKeyword,
           status,
           unitId: unit,
+          view,
         });
 
         const response = await fetch(
@@ -177,7 +193,7 @@ export default function FeedbackList({
         }
       }
     },
-    [page, appliedKeyword, status, unit]
+    [page, appliedKeyword, status, unit, view]
   );
 
   useEffect(() => {
@@ -195,9 +211,14 @@ export default function FeedbackList({
     setAppliedKeyword(keyword.trim());
   }
 
-  function handleFilterChange(name: "status" | "unit", value: string) {
-    const params = new URLSearchParams({ status, unit });
+  function handleFilterChange(name: "status" | "unit" | "view", value: string) {
+    const params = new URLSearchParams({ status, unit, view });
     params.set(name, value);
+
+    // Góp ý đã kiến nghị đang ở phòng ban, không còn ở "Đơn vị của tôi".
+    if (name === "view" && ["ESCALATED", "ADMIN_REVIEW"].includes(value)) {
+      params.set("unit", "");
+    }
 
     router.replace(`/quan-tri/danh-sach?${params.toString()}`, {
       scroll: false,
@@ -232,7 +253,7 @@ export default function FeedbackList({
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <form
           onSubmit={handleSearch}
-          className="grid gap-4 md:grid-cols-2 xl:grid-cols-[1fr_190px_220px_auto]"
+          className="grid gap-4 md:grid-cols-2 xl:grid-cols-3"
         >
           <div>
             <label
@@ -276,6 +297,30 @@ export default function FeedbackList({
                   key={option.value}
                   value={option.value}
                 >
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="feedbackView"
+              className="mb-2 block text-sm font-medium text-slate-700"
+            >
+              Lọc nhanh
+            </label>
+
+            <select
+              id="feedbackView"
+              value={view}
+              onChange={(event) =>
+                handleFilterChange("view", event.target.value)
+              }
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm"
+            >
+              {VIEW_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
                   {option.label}
                 </option>
               ))}
@@ -382,7 +427,10 @@ export default function FeedbackList({
           </div>
         ) : (
           <div className="divide-y divide-slate-100">
-            {items.map((item) => (
+            {items.map((item) => {
+              const deadline = getDeadline(item.dueAt);
+
+              return (
               <article
                 key={item.feedbackId}
                 className="p-5 transition hover:bg-slate-50/70"
@@ -409,6 +457,20 @@ export default function FeedbackList({
                       >
                         {item.assignedUnitName || "Chưa phân công"}
                       </span>
+
+                      {ESCALATION_LABELS[item.escalationState] && (
+                        <span className="rounded-full border border-[#C5D3A0] bg-white px-3 py-1 text-xs font-medium text-[#35451A]">
+                          {ESCALATION_LABELS[item.escalationState]}
+                        </span>
+                      )}
+
+                      {deadline && (
+                        <span
+                          className={`rounded-full border px-3 py-1 text-xs font-medium ${deadline.className}`}
+                        >
+                          {deadline.label}
+                        </span>
+                      )}
                     </div>
 
                     <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-600">
@@ -465,7 +527,8 @@ export default function FeedbackList({
                   </div>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
 

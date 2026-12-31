@@ -2,6 +2,7 @@ import { connection, NextRequest, NextResponse } from "next/server";
 import { unstable_rethrow } from "next/navigation";
 
 import { getCurrentUser } from "@/lib/auth";
+import { getErrorStatus } from "@/lib/api-error";
 import { callAppsScript } from "@/lib/app-script";
 
 type RouteContext = {
@@ -97,11 +98,7 @@ export async function PATCH(
 
     if (!result.success) {
       const status =
-        result.errorCode === "UNAUTHORIZED" ? 401 :
-        result.errorCode === "FORBIDDEN" ? 403 :
-        result.errorCode === "NOT_FOUND" ? 404 :
-        result.errorCode === "INVALID_INPUT" ? 400 :
-        502;
+        getErrorStatus(result.errorCode, 502);
 
       return jsonError(
         result.message || "Không thể cập nhật trạng thái công khai.",

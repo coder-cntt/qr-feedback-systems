@@ -112,8 +112,7 @@ export default function FeedbackForm({
           <p className="mt-2 text-sm leading-6 text-emerald-800">
             Hệ thống đã tiếp nhận ý kiến của bạn.
             Hãy lưu lại mã góp ý bên dưới để kiểm tra
-            trạng thái xử lý. Nội dung và phản hồi chỉ hiển thị
-            khi ý kiến đã được giải quyết và công khai.
+            trạng thái và đọc phản hồi khi ý kiến được xử lý xong.
           </p>
         </div>
 
@@ -140,7 +139,8 @@ export default function FeedbackForm({
         </div>
 
         <p className="mt-4 text-sm font-medium text-red-700">
-          Vui lòng lưu lại mã này để tra cứu góp ý sau này.
+          Hãy lưu đầy đủ mã này và không chia sẻ cho người khác. Ai có mã đều
+          đọc được phản hồi, và hệ thống không thể cấp lại nếu bạn làm mất.
         </p>
       </div>
     );
