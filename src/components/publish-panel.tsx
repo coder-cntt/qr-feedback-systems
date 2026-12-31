@@ -34,7 +34,7 @@ type Props = {
 
 const NOTES: Record<Visibility, string> = {
   PRIVATE:
-    "Chỉ cán bộ xem được. Khi đã giải quyết hoặc từ chối, người gửi vẫn đọc được phản hồi bằng mã tra cứu có đuôi ngẫu nhiên.",
+    "Chỉ cán bộ xem được. Người gửi vẫn xem kết quả bằng mã tra cứu.",
   PENDING:
     "Trang công khai chưa hiện góp ý này. Cần có người xem lại bản công khai rồi xác nhận.",
   PUBLIC:
@@ -88,10 +88,10 @@ export default function PublishPanel({ feedback, responses, onChanged }: Props) 
   }
 
   return (
-    <div className="mt-6 space-y-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+    <div className="space-y-3">
       <div>
-        <p className="text-sm font-semibold text-slate-700">
-          Trạng thái công khai: {VISIBILITY_LABELS[visibility]}
+        <p className="font-semibold text-slate-800">
+          {VISIBILITY_LABELS[visibility]}
         </p>
         <p className="mt-1 text-sm text-slate-600">
           {NOTES[visibility]}
@@ -104,13 +104,12 @@ export default function PublishPanel({ feedback, responses, onChanged }: Props) 
       {canProcess && !reviewing && (
         <>
           {terms.length > 0 && (
-            <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <p className="text-sm text-amber-900">
               <strong>
                 {visibility === "PUBLIC"
-                  ? "Bản đang công khai có cụm từ cần xem lại."
-                  : "Cần đọc kỹ trước khi công khai."}
+                  ? "⚠ Đang lộ thông tin:"
+                  : "⚠ Cần đọc kỹ:"}
               </strong>{" "}
-              Có cụm từ giống phiên hiệu, vị trí hay số liên lạc:{" "}
               {terms.join(", ")}.
             </p>
           )}
@@ -248,7 +247,7 @@ function PublishForm({
           responseId: draft.key,
           content: draft.value,
         })),
-        confirmSensitive: true,
+        confirmSensitive: confirmed,
       });
 
       await refreshData();
@@ -262,15 +261,12 @@ function PublishForm({
   return (
     <form
       onSubmit={handleSubmit}
-      className="space-y-4 rounded-lg border border-slate-200 bg-white p-4"
+      className="space-y-4 border-t border-slate-100 pt-3"
     >
-      <div>
-        <h4 className="font-bold text-slate-900">Bản sẽ hiện công khai</h4>
-        <p className="mt-1 text-sm text-slate-600">
-          Đọc lại và sửa trực tiếp nếu cần. Hệ thống có thể bỏ sót thông tin nhạy
-          cảm. Nguyên văn không thay đổi.
-        </p>
-      </div>
+      <p className="text-sm text-slate-600">
+        Sửa bản sẽ đăng ở đây, nguyên văn vẫn được giữ. Hệ thống có thể bỏ sót
+        thông tin nhạy cảm nên hãy đọc kỹ.
+      </p>
 
       {drafts.map((draft) => {
         const draftTerms = findSensitiveTerms([draft.value]);
@@ -305,19 +301,19 @@ function PublishForm({
               className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base leading-7 sm:text-sm sm:leading-6"
             />
             {draftTerms.length > 0 && (
-              <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                <p>
-                  <strong>⚠ Có thể lộ thông tin:</strong>{" "}
-                  {draftTerms.join(", ")}.
-                </p>
-                <p className="mt-2 font-semibold">Gợi ý sửa thành:</p>
-                <p className="mt-1 whitespace-pre-wrap break-words rounded-md bg-white p-2 text-slate-800">
-                  {suggestion}
-                </p>
+              <div className="mt-2 flex flex-col gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                <div className="min-w-0 break-words">
+                  <p>
+                    <strong>⚠ Có thể lộ:</strong> {draftTerms.join(", ")}
+                  </p>
+                  <p className="mt-1 whitespace-pre-wrap">
+                    <strong>Gợi ý:</strong> {suggestion}
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => edit(draft.key, suggestion)}
-                  className="mt-2 min-h-11 rounded-lg border border-amber-400 bg-white px-4 py-2 font-semibold text-amber-900 hover:bg-amber-100"
+                  className="min-h-11 shrink-0 rounded-lg border border-amber-400 bg-white px-4 py-2 font-semibold hover:bg-amber-100"
                 >
                   Dùng gợi ý
                 </button>
@@ -328,17 +324,15 @@ function PublishForm({
       })}
 
       <label
-        className={`flex items-start gap-3 rounded-lg border p-3 text-sm font-medium ${
-          terms.length > 0
-            ? "border-amber-300 bg-amber-50 text-amber-900"
-            : "border-slate-200 bg-slate-50 text-slate-800"
+        className={`flex min-h-11 items-center gap-3 text-sm font-medium ${
+          terms.length > 0 ? "text-amber-900" : "text-slate-800"
         }`}
       >
         <input
           type="checkbox"
           checked={confirmed}
           onChange={(event) => setConfirmed(event.target.checked)}
-          className="mt-0.5 h-5 w-5 shrink-0 accent-emerald-700"
+          className="h-5 w-5 shrink-0 accent-emerald-700"
         />
         <span>
           {terms.length > 0

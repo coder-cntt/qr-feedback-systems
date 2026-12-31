@@ -152,6 +152,26 @@ function formatDate(value: string | null) {
   }).format(date);
 }
 
+const SECTION =
+  "overflow-hidden rounded-2xl border border-[#DCE4C8] bg-white shadow-sm";
+const SECTION_TITLE =
+  "border-b border-[#E5EBD8] bg-[#F5F7EF] px-4 py-3 text-base font-extrabold text-[#35451A] sm:px-5";
+
+function DetailGrid({ items }: { items: [label: string, value: string][] }) {
+  return (
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">
+      {items.map(([label, value]) => (
+        <div key={label} className="min-w-0">
+          <dt className="text-xs text-slate-600">{label}</dt>
+          <dd className="mt-0.5 break-words text-sm font-semibold text-slate-800">
+            {value || "Chưa có thông tin"}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export default function FeedbackDetailPage() {
   const params = useParams<{ id: string }>();
   const feedbackId = params.id;
@@ -341,33 +361,31 @@ export default function FeedbackDetailPage() {
   }
 
   const deadline = getDeadline(feedback.dueAt);
+  const senderInfo = [
+    ["Họ và tên", sender?.name],
+    ["Số điện thoại", sender?.phone],
+    ["Cấp bậc", sender?.rank],
+    ["Đơn vị", sender?.unit],
+  ].filter(([, value]) => value) as [string, string][];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Tiêu đề */}
-      <div className="rounded-2xl border border-[#DCE4C8] bg-gradient-to-r from-[#F4F7EB] to-white p-5 sm:p-6">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <Link
-              href={listHref}
-              className="inline-flex items-center rounded-lg bg-white px-3 py-2 text-sm font-semibold text-[#536329] shadow-sm transition hover:bg-[#E8EED9]"
-            >
-              ← Quay lại danh sách
-            </Link>
+      <div className="rounded-2xl border border-[#DCE4C8] bg-white px-4 py-3 shadow-sm sm:px-5">
+        <Link
+          href={listHref}
+          className="inline-flex min-h-9 items-center text-sm font-semibold text-[#536329] hover:underline"
+        >
+          ← Danh sách góp ý
+        </Link>
 
-            <h2 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900">
-              Chi tiết góp ý
-            </h2>
-
-            <p className="mt-2 break-all text-sm font-medium text-slate-500">
-              Mã góp ý:{" "}
-              <span className="font-bold text-[#536329]">
-                {feedback.feedbackId}
-              </span>
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h2 className="break-all text-lg font-extrabold text-slate-900 sm:text-xl">
+            {feedback.feedbackId}
+          </h2>
 
           <span
-            className={`w-fit shrink-0 rounded-xl border px-4 py-2 text-sm font-bold shadow-sm ${getFeedbackStatusClass(feedback.status)}`}
+            className={`shrink-0 rounded-full border px-3 py-1 text-sm font-bold ${getFeedbackStatusClass(feedback.status)}`}
           >
             {getFeedbackStatusLabel(feedback.status)}
           </span>
@@ -382,128 +400,53 @@ export default function FeedbackDetailPage() {
       )}
 
       {/* Nội dung góp ý */}
-      <section className="overflow-hidden rounded-2xl border border-[#DCE4C8] bg-white shadow-sm">
-        <div className="border-b border-[#E5EBD8] bg-gradient-to-r from-[#F5F7EF] to-white px-5 py-4 sm:px-6">
-          <h3 className="text-lg font-extrabold text-[#35451A]">
-            Nội dung góp ý
-          </h3>
-          <p className="mt-1 text-sm text-primary">
-            Thông tin người gửi và nội dung ý kiến đóng góp
+      <section className={SECTION}>
+        <h3 className={SECTION_TITLE}>Nội dung góp ý</h3>
+
+        <div className="space-y-4 p-4 sm:p-5">
+          <p className="whitespace-pre-wrap break-words rounded-lg border-l-4 border-primary bg-[#F5F7EF] px-4 py-3 text-base font-medium leading-7 text-slate-800">
+            {feedback.content}
           </p>
-        </div>
 
-        <div className="p-5 sm:p-6">
-          <div className="mt-5 grid gap-4 sm:grid-cols-2">
-            <div>
-              <p className="text-xs text-slate-500">
-                Mã góp ý
-              </p>
-              <p className="mt-1 break-all font-semibold text-slate-800">
-                {feedback.feedbackId}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-xs text-slate-500">
-                Mã hòm thư
-              </p>
-              <p className="mt-1 break-words font-semibold text-slate-800">
-                {feedback.mailboxId}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-xs text-slate-500">
-                Tên hòm thư
-              </p>
-              <p className="mt-1 break-words font-semibold text-slate-800">
-                {feedback.mailboxName}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-xs text-slate-500">
-                Vị trí
-              </p>
-              <p className="mt-1 break-words font-semibold text-slate-800">
-                {feedback.location || "Chưa có thông tin"}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-xs text-slate-500">
-                Ngày gửi
-              </p>
-              <p className="mt-1 font-medium text-slate-800">
-                {formatDate(feedback.createdAt)}
-              </p>
-            </div>
-
-            <div>
-              <p className="text-xs text-slate-500">
-                Cập nhật gần nhất
-              </p>
-              <p className="mt-1 font-medium text-slate-800">
-                {formatDate(feedback.updatedAt)}
-              </p>
-            </div>
-          </div>
+          <DetailGrid
+            items={[
+              ["Hòm thư", feedback.mailboxName],
+              ["Vị trí", feedback.location],
+              ["Ngày gửi", formatDate(feedback.createdAt)],
+              ["Cập nhật", formatDate(feedback.updatedAt)],
+            ]}
+          />
 
           {sender && (
-            <div className="mt-6 border-t border-slate-100 pt-5">
-              <p className="text-sm font-semibold text-slate-700">
-                Thông tin người gửi (chỉ quản trị viên, người gửi tự khai)
+            <div className="border-t border-slate-100 pt-3">
+              <p className="mb-2 text-sm font-semibold text-slate-700">
+                Người gửi tự khai (chỉ ADMIN xem được)
               </p>
 
-              <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-                {[
-                  ["Họ và tên", sender.name],
-                  ["Số điện thoại", sender.phone],
-                  ["Cấp bậc", sender.rank],
-                  ["Đơn vị", sender.unit],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <dt className="text-xs text-slate-500">{label}</dt>
-                    <dd className="mt-1 break-words font-medium text-slate-800">
-                      {value || "Không có"}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+              {senderInfo.length > 0 ? (
+                <DetailGrid items={senderInfo} />
+              ) : (
+                <p className="text-sm text-slate-600">
+                  Gửi ẩn danh, không để lại thông tin.
+                </p>
+              )}
             </div>
           )}
-
-          <div className="mt-6 border-t border-slate-100 pt-5">
-            <p className="text-sm font-semibold text-slate-700">
-              Nội dung người gửi
-            </p>
-
-            <div className="mt-3 whitespace-pre-wrap break-words rounded-xl border border-[#DCE4C8] border-l-4 border-l-primary bg-[#F5F7EF] p-5 text-base font-medium leading-8 text-slate-800">
-              {feedback.content}
-            </div>
-          </div>
-
-          <PublishPanel
-            key={feedback.feedbackId}
-            feedback={feedback}
-            responses={responses}
-            onChanged={showSnackbar}
-          />
         </div>
       </section>
 
       {/* Đơn vị giải quyết */}
-      <section className="overflow-hidden rounded-2xl border border-[#DCE4C8] bg-white shadow-sm">
-        <div className="border-b border-[#E5EBD8] bg-[#F5F7EF] px-5 py-4 sm:px-6">
-          <h3 className="text-lg font-extrabold text-[#35451A]">
-            Đơn vị giải quyết
-          </h3>
-          <p className="mt-1 font-semibold text-slate-800">
+      <section className={SECTION}>
+        <h3 className={SECTION_TITLE}>Đơn vị giải quyết</h3>
+
+        <div className="space-y-4 p-4 sm:p-5">
+          <div>
+          <p className="font-semibold text-slate-800">
             {feedback.assignedUnitName || "Chưa có đơn vị, ADMIN xử lý"}
           </p>
 
           {(deadline || ESCALATION_LABELS[feedback.escalationState]) && (
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="mt-2 flex flex-wrap gap-2">
               {ESCALATION_LABELS[feedback.escalationState] && (
                 <span className="rounded-full border border-[#C5D3A0] bg-white px-3 py-1 text-xs font-semibold text-[#35451A]">
                   {ESCALATION_LABELS[feedback.escalationState]}
@@ -525,9 +468,8 @@ export default function FeedbackDetailPage() {
                 Đơn vị kiến nghị: {feedback.ownerUnitName}
               </p>
             )}
-        </div>
+          </div>
 
-        <div className="space-y-4 p-5 sm:p-6">
           {unitsError && (
             <p role="alert" className="text-sm text-red-700">
               {unitsError}
@@ -618,26 +560,19 @@ export default function FeedbackDetailPage() {
 
     {/* Xử lý góp ý */}
     {feedback.canProcess && (
-    <section className="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
-      <div className="border-b border-amber-100 bg-gradient-to-r from-amber-50 to-white px-5 py-4 sm:px-6">
-        <h3 className="text-lg font-extrabold text-amber-950">
-          Xử lý góp ý
-        </h3>
-        <p className="mt-1 text-sm text-amber-700">
-          Cập nhật trạng thái và gửi phản hồi của đơn vị
-        </p>
-      </div>
+    <section className={SECTION}>
+      <h3 className={SECTION_TITLE}>Xử lý và phản hồi</h3>
 
-      <div className="p-5 sm:p-6">
+      <div className="p-4 sm:p-5">
         <form
           onSubmit={handleUpdateFeedback}
-          className="mt-5 space-y-5"
+          className="space-y-4"
         >
           {/* Trạng thái */}
           <div>
             <label
               htmlFor="newStatus"
-              className="mb-2 block text-sm font-medium text-slate-700"
+              className="mb-1 block text-sm font-medium text-slate-700"
             >
               Trạng thái mới
             </label>
@@ -661,7 +596,7 @@ export default function FeedbackDetailPage() {
           <div>
             <label
               htmlFor="newResponse"
-              className="mb-2 block text-sm font-medium text-slate-700"
+              className="mb-1 block text-sm font-medium text-slate-700"
             >
               Nội dung phản hồi
             </label>
@@ -671,15 +606,17 @@ export default function FeedbackDetailPage() {
               value={newResponse}
               onChange={(event) => setNewResponse(event.target.value)}
               maxLength={5000}
-              rows={5}
+              rows={3}
               disabled={submitting}
               placeholder="Nhập nội dung phản hồi cho ý kiến này..."
               className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base leading-6 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 sm:text-sm sm:leading-6"
             />
 
-            <p className="mt-1 text-right text-xs text-slate-500">
-              {newResponse.length}/5000
-            </p>
+            {newResponse.length > 4000 && (
+              <p className="mt-1 text-right text-xs text-slate-600">
+                {newResponse.length}/5000
+              </p>
+            )}
           </div>
 
           {formError && (
@@ -705,36 +642,40 @@ export default function FeedbackDetailPage() {
     </section>
     )}
 
-      {/* Danh sách phản hồi */}
-      {/* Lịch sử xử lý: phản hồi và trạng thái trong cùng một khung */}
-      <section className="overflow-hidden rounded-2xl border border-[#DCE4C8] bg-white shadow-sm">
-        <div className="border-b border-[#E5EBD8] bg-[#F5F7EF] px-5 py-4 sm:px-6">
-          <h3 className="text-lg font-extrabold text-[#35451A]">
-            Lịch sử xử lý ({responses.length + history.length})
-          </h3>
-          <p className="mt-1 text-sm text-slate-600">
-            Theo dõi các phản hồi và thay đổi trạng thái của góp ý
-          </p>
+      {/* Công khai */}
+      <section className={SECTION}>
+        <h3 className={SECTION_TITLE}>Công khai</h3>
+
+        <div className="p-4 sm:p-5">
+          <PublishPanel
+            key={feedback.feedbackId}
+            feedback={feedback}
+            responses={responses}
+            onChanged={showSnackbar}
+          />
         </div>
+      </section>
 
-        <div className="p-5 sm:p-6">
+      {/* Lịch sử xử lý: phản hồi và trạng thái trong cùng một khung */}
+      <section className={SECTION}>
+        <h3 className={SECTION_TITLE}>Lịch sử</h3>
 
-          {/* Lịch sử phản hồi */}
-          <div className="mt-5">
+        <div className="space-y-5 p-4 sm:p-5">
+          <div>
             <h4 className="text-sm font-semibold text-slate-700">
-              Lịch sử phản hồi ({responses.length})
+              Phản hồi ({responses.length})
             </h4>
 
             {responses.length === 0 ? (
-              <p className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-slate-600">
                 Chưa có phản hồi nào.
               </p>
             ) : (
-              <div className="mt-3 space-y-3">
+              <div className="mt-2 space-y-2">
                 {responses.map((item) => (
                   <div
                     key={item.responseId}
-                    className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4"
+                    className="rounded-lg border border-emerald-200 bg-emerald-50/60 px-4 py-3"
                   >
                     <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                       <p className="text-sm font-semibold text-slate-800">
@@ -746,7 +687,7 @@ export default function FeedbackDetailPage() {
                       </p>
                     </div>
 
-                    <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-7 text-slate-700">
+                    <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
                       {item.content}
                     </p>
                   </div>
@@ -755,24 +696,22 @@ export default function FeedbackDetailPage() {
             )}
           </div>
 
-          {/* Đường phân cách */}
-          <div className="my-6 border-t border-slate-100" />
           {/* Lịch sử trạng thái */}
           <div>
             <h4 className="text-sm font-semibold text-slate-700">
-              Lịch sử trạng thái ({history.length})
+              Trạng thái ({history.length})
             </h4>
 
             {history.length === 0 ? (
-              <p className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-500">
+              <p className="mt-1 text-sm text-slate-600">
                 Chưa có lịch sử thay đổi trạng thái.
               </p>
             ) : (
-              <div className="mt-4 space-y-4">
+              <div className="mt-2 space-y-2">
                 {history.map((item) => (
                   <div
                     key={item.historyId}
-                    className="rounded-r-xl border-l-4 border-[#82964B] bg-[#F5F7EF] py-3 pl-4 pr-3"
+                    className="rounded-lg bg-[#F5F7EF] px-4 py-2"
                   >
                     <p className="text-sm font-semibold text-slate-800">
                       {getFeedbackStatusLabel(item.oldStatus)} →{" "}
